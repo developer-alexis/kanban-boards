@@ -9,6 +9,7 @@ import (
 // PasswordHasher is a technical need, declared here and implemented in infrastructure.
 type PasswordHasher interface {
 	Hash(plainTextPassword string) (string, error)
+	Compare(hashedPassword, plainTextPassword string) bool
 }
 
 type RegisterInput struct {

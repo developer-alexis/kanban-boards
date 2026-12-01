@@ -1,14 +1,20 @@
 package httpapi
 
-import "net/http"
+import (
+	"net/http"
 
-func NewRouter(authHandler AuthHandler) http.Handler {
+	"kanban-dashboard/internal/application"
+)
+
+func NewRouter(authHandler AuthHandler, tokenIssuer application.TokenIssuer) http.Handler {
 	serveMux := http.NewServeMux()
 
 	serveMux.HandleFunc("GET /health", func(responseWriter http.ResponseWriter, request *http.Request) {
 		writeJSON(responseWriter, http.StatusOK, map[string]string{"status": "ok"})
 	})
 	serveMux.HandleFunc("POST /auth/register", authHandler.register)
+	serveMux.HandleFunc("POST /auth/login", authHandler.login)
+	serveMux.Handle("GET /auth/me", requireAuthentication(tokenIssuer, http.HandlerFunc(authHandler.currentUser)))
 
 	return allowCrossOriginRequests(serveMux)
 }

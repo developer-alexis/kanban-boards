@@ -12,6 +12,8 @@ var (
 	ErrorInvalidEmail           = errors.New("email is not valid")
 	ErrorInvalidPassword        = errors.New("password must be between 8 and 72 bytes")
 	ErrorEmailAlreadyRegistered = errors.New("email is already registered")
+	ErrorInvalidCredentials     = errors.New("invalid credentials")
+	ErrorUserNotFound           = errors.New("user not found")
 )
 
 // Email is a value object: it can only hold a trimmed, lowercase, valid email.
@@ -65,4 +67,10 @@ type Repository interface {
 	// Create saves the user and sets its ID.
 	// Returns ErrorEmailAlreadyRegistered when the email already exists.
 	Create(requestContext context.Context, newUser *User) error
+
+	// FindByEmail returns the user with that email, or ErrorUserNotFound.
+	FindByEmail(requestContext context.Context, email Email) (*User, error)
+
+	// FindByID returns the user with that ID, or ErrorUserNotFound.
+	FindByID(requestContext context.Context, userID uint) (*User, error)
 }
