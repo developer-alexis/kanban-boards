@@ -1,0 +1,51 @@
+/* =========================================================
+   KANBAN BOARDS — LAYOUT.CSS
+   Estructura compartida entre pantallas. La distribución
+   exclusiva de cada una va en css/pages/.
+   ========================================================= */
+
+/* Escala: --u equivale a 1px del frame de Figma (1440x1024).
+      Uso: calc(32 * var(--u)) */
+:root {
+  --u: clamp(0.7px, 0.069444vw, 1.25px);
+}
+
+/* =========================================================
+   AUTH (login y registro)
+   ========================================================= */
+.layout-auth {
+  /* Aquí también cuenta el alto, para que el formulario quepa */
+  --u: clamp(0.72px, min(0.069444vw, 0.097656vh), 1.5px);
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  min-height: 100vh;
+  min-height: 100dvh;
+}
+
+.layout-auth-form {
+  display: grid;
+  place-items: center;
+  padding: var(--space-6);
+  background: var(--color-beige);
+}
+
+.layout-auth-brand {
+  container-type: size;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  background: var(--color-background);
+}
+
+@media (max-width: 759px) {
+  .layout-auth { grid-template-columns: 1fr; }
+  .layout-auth-brand { display: none; }
+}
+
+/* Botón flotante inferior derecho (tablero y métricas) */
+.floating-action {
+  position: fixed;
+  right: var(--space-3);
+  bottom: var(--space-3);
+  z-index: var(--z-dropdown);
+}
