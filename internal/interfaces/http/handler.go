@@ -10,7 +10,9 @@ import (
 )
 
 type AuthHandler struct {
-	Register application.RegisterUser
+	Register    application.RegisterUser
+	Login       application.LoginUser
+	CurrentUser application.GetCurrentUser
 }
 
 func writeJSON(responseWriter http.ResponseWriter, statusCode int, responseBody any) {
@@ -32,6 +34,10 @@ func writeDomainError(responseWriter http.ResponseWriter, domainError error) {
 		writeError(responseWriter, http.StatusBadRequest, domainError.Error()) // 400
 	case errors.Is(domainError, user.ErrorEmailAlreadyRegistered):
 		writeError(responseWriter, http.StatusConflict, domainError.Error()) // 409
+	case errors.Is(domainError, user.ErrorInvalidCredentials):
+		writeError(responseWriter, http.StatusUnauthorized, domainError.Error()) // 401
+	case errors.Is(domainError, user.ErrorUserNotFound):
+		writeError(responseWriter, http.StatusUnauthorized, "invalid or expired token") // 401
 	default:
 		writeError(responseWriter, http.StatusInternalServerError, "internal error") // 500
 	}
@@ -71,4 +77,47 @@ func (handler AuthHandler) register(responseWriter http.ResponseWriter, request 
 		Name:  registeredUser.Name,
 		Email: string(registeredUser.Email),
 	}) // 201
+}
+
+func (handler AuthHandler) login(responseWriter http.ResponseWriter, request *http.Request) {
+	var requestBody struct {
+		Email    string `json:"email"`
+		Password string `json:"password"`
+	}
+	if decodingError := json.NewDecoder(request.Body).Decode(&requestBody); decodingError != nil {
+		writeError(responseWriter, http.StatusBadRequest, "invalid JSON")
+		return
+	}
+
+	loginResult, loginError := handler.Login.Execute(request.Context(), application.LoginInput{
+		Email:    requestBody.Email,
+		Password: requestBody.Password,
+	})
+	if loginError != nil {
+		writeDomainError(responseWriter, loginError)
+		return
+	}
+
+	writeJSON(responseWriter, http.StatusOK, map[string]any{
+		"token": loginResult.Token,
+		"user": userResponse{
+			ID:    loginResult.User.ID,
+			Name:  loginResult.User.Name,
+			Email: string(loginResult.User.Email),
+		},
+	}) // 200
+}
+
+func (handler AuthHandler) currentUser(responseWriter http.ResponseWriter, request *http.Request) {
+	foundUser, findingError := handler.CurrentUser.Execute(request.Context(), AuthenticatedUserID(request))
+	if findingError != nil {
+		writeDomainError(responseWriter, findingError)
+		return
+	}
+
+	writeJSON(responseWriter, http.StatusOK, userResponse{
+		ID:    foundUser.ID,
+		Name:  foundUser.Name,
+		Email: string(foundUser.Email),
+	}) // 200
 }

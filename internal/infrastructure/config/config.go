@@ -1,6 +1,7 @@
 package config
 
 import (
+	"errors"
 	"fmt"
 	"os"
 )
@@ -8,6 +9,7 @@ import (
 type Configuration struct {
 	Port           string
 	DataSourceName string
+	JWTSecret      string
 }
 
 func readEnvironmentVariable(variableName, defaultValue string) string {
@@ -17,7 +19,12 @@ func readEnvironmentVariable(variableName, defaultValue string) string {
 	return defaultValue
 }
 
-func Load() Configuration {
+func Load() (Configuration, error) {
+	jwtSecret := os.Getenv("JWT_SECRET")
+	if jwtSecret == "" {
+		return Configuration{}, errors.New("JWT_SECRET is required")
+	}
+
 	dataSourceName := fmt.Sprintf("%s:%s@tcp(%s:%s)/%s?parseTime=true",
 		readEnvironmentVariable("DB_USER", "kanban"),
 		readEnvironmentVariable("DB_PASSWORD", "kanban"),
@@ -28,5 +35,6 @@ func Load() Configuration {
 	return Configuration{
 		Port:           readEnvironmentVariable("PORT", "8080"),
 		DataSourceName: dataSourceName,
-	}
+		JWTSecret:      jwtSecret,
+	}, nil
 }

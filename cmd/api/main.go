@@ -4,6 +4,7 @@ import (
 	"database/sql"
 	"log"
 	"net/http"
+	"time"
 
 	_ "github.com/go-sql-driver/mysql" // registers the MySQL driver
 
@@ -15,7 +16,10 @@ import (
 )
 
 func main() {
-	configuration := config.Load()
+	configuration, configurationError := config.Load()
+	if configurationError != nil {
+		log.Fatal(configurationError)
+	}
 
 	database, openingError := sql.Open("mysql", configuration.DataSourceName)
 	if openingError != nil {
@@ -31,15 +35,25 @@ func main() {
 	// Build the concrete pieces...
 	userRepository := mysqlpersistence.UserRepository{Database: database}
 	passwordHasher := security.BcryptHasher{}
+	tokenIssuer := security.JWTIssuer{
+		Secret:     []byte(configuration.JWTSecret),
+		TimeToLive: 24 * time.Hour,
+	}
 
-	// ...and plug them into the use case, then the handler, then the router.
+	// ...and plug them into the use cases, then the handler, then the router.
 	authHandler := httpapi.AuthHandler{
 		Register: application.RegisterUser{
 			Users:          userRepository,
 			PasswordHasher: passwordHasher,
 		},
+		Login: application.LoginUser{
+			Users:          userRepository,
+			PasswordHasher: passwordHasher,
+			TokenIssuer:    tokenIssuer,
+		},
+		CurrentUser: application.GetCurrentUser{Users: userRepository},
 	}
-	router := httpapi.NewRouter(authHandler)
+	router := httpapi.NewRouter(authHandler, tokenIssuer)
 
 	log.Printf("listening on :%s", configuration.Port)
 	log.Fatal(http.ListenAndServe(":"+configuration.Port, router))

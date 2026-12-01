@@ -35,3 +35,43 @@ func (repository UserRepository) Create(requestContext context.Context, newUser 
 	newUser.ID = uint(lastInsertedID)
 	return nil
 }
+
+func (repository UserRepository) FindByEmail(requestContext context.Context, email user.Email) (*user.User, error) {
+	foundUser := &user.User{}
+	var emailText string
+
+	queryError := repository.Database.QueryRowContext(requestContext,
+		"SELECT id, name, email, password_hash FROM users WHERE email = ?",
+		string(email),
+	).Scan(&foundUser.ID, &foundUser.Name, &emailText, &foundUser.PasswordHash)
+
+	if errors.Is(queryError, sql.ErrNoRows) {
+		return nil, user.ErrorUserNotFound
+	}
+	if queryError != nil {
+		return nil, queryError
+	}
+
+	foundUser.Email = user.Email(emailText)
+	return foundUser, nil
+}
+
+func (repository UserRepository) FindByID(requestContext context.Context, userID uint) (*user.User, error) {
+	foundUser := &user.User{}
+	var emailText string
+
+	queryError := repository.Database.QueryRowContext(requestContext,
+		"SELECT id, name, email, password_hash FROM users WHERE id = ?",
+		userID,
+	).Scan(&foundUser.ID, &foundUser.Name, &emailText, &foundUser.PasswordHash)
+
+	if errors.Is(queryError, sql.ErrNoRows) {
+		return nil, user.ErrorUserNotFound
+	}
+	if queryError != nil {
+		return nil, queryError
+	}
+
+	foundUser.Email = user.Email(emailText)
+	return foundUser, nil
+}
