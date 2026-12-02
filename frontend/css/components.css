@@ -1,0 +1,362 @@
+/* =========================================================
+   KANBAN BOARDS — COMPONENTS.CSS
+   Solo piezas que se usan en más de una pantalla.
+   Lo exclusivo de una pantalla va en css/pages/.
+   ========================================================= */
+
+/* Tokens que no estan en base.css */
+:root {
+  --font-family-alt: "Inter", var(--font-family-base);
+
+  --color-header-end: #998C7F;
+  --color-board-header: #595959;
+  --color-column-header: #D9D9D9;
+  --color-field: #F2F1F1;
+  --color-card-info: #EEEEEE;
+  --color-modal-border: #878787;
+  --color-sidebar-active: #6C8284;
+  --color-danger: #8E1B10;
+  --color-success: #1E5B2A;
+  --color-focus: #1F5C62;
+
+  --note-default: #FEFF9C; /* color_hex por defecto de la API */
+
+  --gradient-header: linear-gradient(to right, var(--color-beige), var(--color-header-end));
+  --gradient-auth: linear-gradient(to bottom, #FBC6B4, var(--color-brand-dark));
+  --gradient-aqua: linear-gradient(to bottom, var(--color-aqua), #9FC8CB);
+}
+
+/* El aqua de base.css casi no se ve como foco sobre fondos claros */
+:focus-visible { outline-color: var(--color-focus); }
+
+/* =========================================================
+   BOTONES
+   ========================================================= */
+.button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: calc(120 * var(--u));
+  min-height: max(40px, calc(44 * var(--u)));
+  padding: var(--space-2) var(--space-5);
+  border-radius: var(--radius-pill);
+  color: var(--color-text); /* no hereda el texto de una nota oscura */
+  font-size: max(14px, calc(20 * var(--u)));
+  line-height: var(--line-height-tight);
+  text-align: center;
+  cursor: pointer;
+  transition: filter var(--transition-fast), transform var(--transition-fast);
+}
+.button:hover:not(:disabled) { filter: brightness(1.05); transform: translateY(-1px); }
+.button:disabled { opacity: 0.65; }
+
+.button-primary   { background: var(--gradient-aqua); }
+.button-secondary { background: var(--color-brand-dark); } /* "Cancelar" */
+
+.button-large {
+  width: min(100%, calc(270 * var(--u)));
+  min-height: max(40px, calc(56 * var(--u)));
+}
+
+/* Botón de solo icono. Siempre debe llevar aria-label. */
+.icon-button {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: max(40px, calc(50 * var(--u)));
+  aspect-ratio: 1;
+  padding: 0;
+  border-radius: 50%;
+  font-size: max(24px, calc(32 * var(--u)));
+  line-height: 1;
+  cursor: pointer;
+  transition: background-color var(--transition-fast);
+}
+.icon-button:hover { background-color: rgba(0, 0, 0, 0.08); }
+.icon-button > svg,
+.icon-button > img { width: 80%; height: 80%; }
+.icon-button-outline { border: 3px solid currentColor; }
+.icon-button-small { width: 32px; font-size: 20px; }
+
+/* Cuadro que contiene un icono (abrir panel, volver, agregar columna) */
+.icon-tile {
+  display: grid;
+  place-items: center;
+  width: calc(96 * var(--u));
+  height: calc(96 * var(--u));
+  background: var(--color-aqua);
+}
+.icon-tile-muted { background: var(--color-column-header); }
+
+/* =========================================================
+   FORMULARIOS
+   ========================================================= */
+.field { width: 100%; }
+
+.field-label {
+  display: block;
+  padding: var(--space-2);
+  font-size: max(14px, calc(20 * var(--u)));
+}
+
+.field-input {
+  min-height: max(40px, calc(49 * var(--u)));
+  padding: var(--space-2) var(--space-3);
+  border: 2px solid transparent;
+  border-radius: var(--radius-sm);
+  background: var(--color-field);
+  font-size: max(14px, calc(20 * var(--u)));
+}
+textarea.field-input { min-height: calc(124 * var(--u)); }
+
+/* El gris #999 de base.css se lee poco sobre estos fondos */
+.field-input::placeholder { color: #6B6B6B; }
+.field-input:focus { border-color: #4F9EA5; box-shadow: 0 0 0 3px var(--color-aqua); }
+.field-input[aria-invalid="true"] { border-color: var(--color-danger); }
+
+.field-error {
+  margin-top: var(--space-1);
+  font-size: max(12px, calc(14 * var(--u)));
+  font-weight: var(--font-weight-semibold);
+  line-height: 1.3;
+  color: var(--color-danger);
+}
+.field-error:empty { display: none; }
+
+.form-status {
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-sm);
+  background: var(--color-background);
+  font-size: max(13px, calc(16 * var(--u)));
+  text-align: center;
+}
+.form-status:empty { display: none; }
+.form-status[data-type="error"]   { color: var(--color-danger); }
+.form-status[data-type="success"] { color: var(--color-success); }
+
+/* =========================================================
+   TARJETA DE ACCESO (login / registro)
+   ========================================================= */
+.auth-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: min(100%, calc(450 * var(--u)));
+  min-height: calc(560 * var(--u));
+  padding: 0 calc(49 * var(--u)) calc(32 * var(--u));
+  border-radius: calc(32 * var(--u));
+  background: var(--gradient-auth);
+}
+
+.auth-card-title {
+  display: grid;
+  place-items: center;
+  min-height: calc(124 * var(--u));
+  font-size: calc(32 * var(--u));
+  text-align: center;
+}
+
+.auth-form {
+  display: flex;
+  flex-direction: column;
+  gap: calc(24 * var(--u));
+  width: 100%;
+}
+
+.auth-form .field-input {
+  min-height: max(40px, calc(56 * var(--u)));
+  padding-inline: calc(16 * var(--u));
+  border-radius: calc(12 * var(--u));
+  background: linear-gradient(to bottom, #F8F8F8, #D8D8D8) border-box;
+}
+.auth-form .field-error { color: #3F0B05; } /* contraste sobre naranja */
+
+.auth-form-actions {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: calc(18 * var(--u));
+  margin-top: calc(8 * var(--u));
+}
+
+/* =========================================================
+   MARCA DECORATIVA (mitad derecha de login / registro)
+   Lienzo de 720x1024; posiciones en %.
+   ========================================================= */
+.brand-stage {
+  container-type: inline-size;
+  position: relative;
+  width: min(100cqw, 100cqh * 720 / 1024);
+  aspect-ratio: 720 / 1024;
+}
+
+.brand-stage-title {
+  position: absolute;
+  top: 33%;
+  left: 18.47%;
+  font-size: 17.78cqw; /* 128px de 720px */
+  font-weight: var(--font-weight-medium);
+  line-height: 1.22;
+  color: var(--color-brand-dark);
+}
+.brand-stage-title span { display: block; }
+
+.brand-note {
+  position: absolute;
+  opacity: 0.55;
+  mix-blend-mode: multiply; /* disimula el fondo blanco de los JPG */
+  pointer-events: none;
+  user-select: none;
+}
+.brand-note-1 { width: 31%; left: 7%;  top: 8%;  transform: rotate(-2deg); }
+.brand-note-2 { width: 33%; left: 59%; top: 6%;  transform: rotate(3deg); }
+.brand-note-3 { width: 31%; left: 2%;  top: 65%; transform: rotate(-5deg); }
+.brand-note-4 { width: 29%; left: 36%; top: 75%; transform: rotate(3deg); }
+.brand-note-5 { width: 31%; left: 67%; top: 65%; transform: rotate(-3deg); }
+
+/* =========================================================
+   BARRA SUPERIOR (home y métricas)
+   ========================================================= */
+.topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-4);
+  min-height: calc(95 * var(--u));
+  padding-inline: calc(24 * var(--u));
+  background: var(--gradient-header);
+}
+.topbar-title {
+  flex: 1;
+  font-size: calc(32 * var(--u));
+  text-align: center;
+}
+
+/* Variante métricas: cuadro para abrir el panel de perfil a la izquierda y título centrado */
+.topbar-with-back {
+  display: grid;
+  grid-template-columns: calc(96 * var(--u)) 1fr calc(96 * var(--u));
+  padding-inline: 0;
+}
+
+.user-chip {
+  display: flex;
+  align-items: center;
+  gap: calc(16 * var(--u));
+  min-width: 0;
+  font-size: max(16px, calc(32 * var(--u)));
+}
+.user-chip-avatar {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 1.75em;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: #1D1B20;
+  color: var(--color-text-inverse);
+  font-size: 0.8em;
+}
+.user-chip-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.user-chip-small { gap: var(--space-2); font-size: max(14px, calc(18 * var(--u))); }
+
+/* 
+   MODAL (usar <dialog> y abrir con showModal())
+ */
+.modal {
+  width: min(calc(100% - 32px), max(360px, calc(684 * var(--u))));
+  max-height: calc(100dvh - 32px);
+  overflow-y: auto;
+  padding: calc(40 * var(--u)) max(20px, calc(53 * var(--u)));
+  border: 1px solid var(--color-modal-border);
+  border-radius: calc(20 * var(--u));
+  background: var(--color-background);
+  color: var(--color-text);
+}
+.modal::backdrop { background: rgba(0, 0, 0, 0.14); }
+.modal-title { margin-bottom: calc(32 * var(--u)); font-size: calc(32 * var(--u)); text-align: center; }
+.modal-body { display: flex; flex-direction: column; gap: calc(30 * var(--u)); }
+.modal-actions {
+  display: flex;
+  justify-content: space-around;
+  gap: var(--space-4);
+  padding-top: calc(15 * var(--u));
+}
+
+/*
+   NOTA ADHESIVA (tarjeta del tablero)
+   El usuario elige cualquier color. Aplicarlo con
+   style="--note-color: #RRGGBB". Si el fondo es oscuro,
+   definir también --note-text: #FFF.
+    */
+.note-card {
+  display: flex;
+  flex-direction: column;
+  gap: calc(14 * var(--u));
+  width: 100%;
+  aspect-ratio: 170 / 152;
+  overflow: hidden;
+  padding: var(--space-2);
+  background: var(--note-color, var(--note-default));
+  color: var(--note-text, #000);
+  font-family: var(--font-family-alt);
+  font-size: max(11px, calc(13 * var(--u)));
+  line-height: 1.25;
+  text-align: left;
+  cursor: grab;
+  rotate: var(--note-tilt, -2deg);
+  transition: scale var(--transition-fast), box-shadow var(--transition-fast);
+}
+.column-cards .note-card:nth-child(3n + 2) { --note-tilt: 2deg; }
+.column-cards .note-card:nth-child(3n)     { --note-tilt: -1deg; }
+.note-card:hover { scale: 1.03; box-shadow: var(--shadow-card); }
+.note-card.is-dragging { opacity: 0.5; cursor: grabbing; }
+
+.note-card-title { overflow: hidden; font-weight: var(--font-weight-regular); text-align: center; white-space: nowrap; text-overflow: ellipsis; }
+.note-card-assignee { display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-1); }
+.note-card-description {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  line-clamp: 3;
+}
+/* =========================================================
+   SELECTOR DE COLOR LIBRE Y PRIORIDAD
+   <input class="color-picker" type="color" value="#FEFF9C">
+   ========================================================= */
+.note-options {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+  min-width: 0;
+}
+.note-options-field {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-2);
+  font-size: max(14px, calc(20 * var(--u)));
+}
+
+/* Selector de color nativo con forma de círculo */
+.color-picker {
+  width: 56px;
+  height: 56px;
+  min-height: 0;
+  padding: 0;
+  overflow: hidden;
+  border: 3px solid currentColor;
+  border-radius: 50%;
+  background: transparent;
+  cursor: pointer;
+}
+.color-picker::-webkit-color-swatch-wrapper { padding: 3px; }
+.color-picker::-webkit-color-swatch { border: 0; border-radius: 50%; }
+.color-picker::-moz-color-swatch { border: 0; border-radius: 50%; }
+
+.note-options-select {
+  padding: var(--space-1) var(--space-2);
+  color: var(--color-text);
+  font-size: var(--font-size-sm);
+}
