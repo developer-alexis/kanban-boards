@@ -6,7 +6,7 @@ import (
 	"kanban-dashboard/internal/application"
 )
 
-func NewRouter(authHandler AuthHandler, tokenIssuer application.TokenIssuer) http.Handler {
+func NewRouter(authHandler AuthHandler, boardHandler BoardHandler, tokenIssuer application.TokenIssuer) http.Handler {
 	serveMux := http.NewServeMux()
 
 	serveMux.HandleFunc("GET /health", func(responseWriter http.ResponseWriter, request *http.Request) {
@@ -15,6 +15,12 @@ func NewRouter(authHandler AuthHandler, tokenIssuer application.TokenIssuer) htt
 	serveMux.HandleFunc("POST /auth/register", authHandler.register)
 	serveMux.HandleFunc("POST /auth/login", authHandler.login)
 	serveMux.Handle("GET /auth/me", requireAuthentication(tokenIssuer, http.HandlerFunc(authHandler.currentUser)))
+
+	serveMux.Handle("GET /boards", requireAuthentication(tokenIssuer, http.HandlerFunc(boardHandler.list)))
+	serveMux.Handle("POST /boards", requireAuthentication(tokenIssuer, http.HandlerFunc(boardHandler.create)))
+	serveMux.Handle("GET /boards/{boardId}", requireAuthentication(tokenIssuer, http.HandlerFunc(boardHandler.get)))
+	serveMux.Handle("PUT /boards/{boardId}", requireAuthentication(tokenIssuer, http.HandlerFunc(boardHandler.update)))
+	serveMux.Handle("DELETE /boards/{boardId}", requireAuthentication(tokenIssuer, http.HandlerFunc(boardHandler.delete)))
 
 	return allowCrossOriginRequests(serveMux)
 }

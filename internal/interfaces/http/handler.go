@@ -6,6 +6,7 @@ import (
 	"net/http"
 
 	"kanban-dashboard/internal/application"
+	"kanban-dashboard/internal/domain/board"
 	"kanban-dashboard/internal/domain/user"
 )
 
@@ -30,7 +31,8 @@ func writeDomainError(responseWriter http.ResponseWriter, domainError error) {
 	switch {
 	case errors.Is(domainError, user.ErrorInvalidName),
 		errors.Is(domainError, user.ErrorInvalidEmail),
-		errors.Is(domainError, user.ErrorInvalidPassword):
+		errors.Is(domainError, user.ErrorInvalidPassword),
+		errors.Is(domainError, board.ErrorInvalidBoardName):
 		writeError(responseWriter, http.StatusBadRequest, domainError.Error()) // 400
 	case errors.Is(domainError, user.ErrorEmailAlreadyRegistered):
 		writeError(responseWriter, http.StatusConflict, domainError.Error()) // 409
@@ -38,6 +40,8 @@ func writeDomainError(responseWriter http.ResponseWriter, domainError error) {
 		writeError(responseWriter, http.StatusUnauthorized, domainError.Error()) // 401
 	case errors.Is(domainError, user.ErrorUserNotFound):
 		writeError(responseWriter, http.StatusUnauthorized, "invalid or expired token") // 401
+	case errors.Is(domainError, board.ErrorBoardNotFound):
+		writeError(responseWriter, http.StatusNotFound, domainError.Error()) // 404
 	default:
 		writeError(responseWriter, http.StatusInternalServerError, "internal error") // 500
 	}
