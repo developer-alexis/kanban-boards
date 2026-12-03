@@ -2,22 +2,86 @@
 <html lang="es">
 
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=, initial-scale=1.0">
-    <title>Inicia sesión</title>
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600;700&display=swap"
-        rel="stylesheet">
-    <link rel="stylesheet" href="/frontend/css/base.css">
-    <link rel="stylesheet" href="/frontend/css/layout.css">
-    <link rel="stylesheet" href="/frontend/css/components.css">
-    <link rel="stylesheet" href="/frontend/css/pages/login.css">
-    <script src="/frontend/js/login.js" defer></script>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Inicia sesión</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600;700&display=swap"
+    rel="stylesheet">
+  <link rel="stylesheet" href="css/base.css">
+  <link rel="stylesheet" href="css/layout.css">
+  <link rel="stylesheet" href="css/components.css">
+  <link rel="stylesheet" href="css/pages/login.css">
+  <script src="js/config.js" defer></script>
+  <script src="js/api.js" defer></script>
+  <script src="js/login.js" defer></script>
 </head>
 
 <body>
+  <main class="layout-auth">
+    <section class="layout-auth-form" aria-label="Formulario de inicio de sesión">
+      <div class="auth-card">
+        <h1 class="auth-card-title">Bienvenido.</h1>
 
+        <form id="login-form" class="auth-form" novalidate>
+          <div class="field">
+            <label for="login-email" class="field-label sr-only">E-mail</label>
+            <input
+              id="login-email"
+              name="email"
+              type="email"
+              class="field-input"
+              placeholder="E-mail"
+              autocomplete="email"
+              required
+            >
+            <span id="email-error" class="field-error" aria-live="polite"></span>
+          </div>
+
+          <div class="field">
+            <label for="login-password" class="field-label sr-only">Contraseña</label>
+            <input
+              id="login-password"
+              name="password"
+              type="password"
+              class="field-input"
+              placeholder="Contraseña"
+              autocomplete="current-password"
+              required
+            >
+            <span id="password-error" class="field-error" aria-live="polite"></span>
+          </div>
+
+          <div id="form-status" class="form-status" role="status" aria-live="polite"></div>
+
+          <div class="auth-form-actions">
+            <button type="submit" id="login-submit" class="button button-primary button-large">
+              Iniciar Sesión
+            </button>
+            <a href="register.html" class="button button-primary button-large">
+              Registrarme
+            </a>
+          </div>
+        </form>
+      </div>
+    </section>
+
+    <aside class="layout-auth-brand" aria-hidden="true">
+      <div class="brand-stage">
+        <img src="assets/images/sticky-notes-pink.jpg" alt="" class="brand-note brand-note-1">
+        <img src="assets/images/sticky-notes-yellow.jpg" alt="" class="brand-note brand-note-2">
+        <img src="assets/images/sticky-notes-yellow.jpg" alt="" class="brand-note brand-note-3">
+        <img src="assets/images/sticky-notes-blue.jpg" alt="" class="brand-note brand-note-4">
+        <img src="assets/images/sticky-notes-pink.jpg" alt="" class="brand-note brand-note-5">
+
+        <p class="brand-stage-title">
+          <span>Kanban</span>
+          <span>boards</span>
+        </p>
+      </div>
+    </aside>
+  </main>
 </body>
 
 </html>

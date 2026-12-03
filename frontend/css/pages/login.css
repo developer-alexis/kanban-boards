@@ -1,0 +1,17 @@
+/* =========================================================
+   KANBAN BOARDS — LOGIN.CSS
+   Estilos exclusivos de la pantalla de inicio de sesión.
+   ========================================================= */
+
+.login-register-link {
+  color: var(--color-text);
+  text-decoration: none;
+}
+
+.login-register-link:hover {
+  color: var(--color-text);
+}
+
+.auth-form .field-error:not(:empty) {
+  padding-inline: var(--space-2);
+}
