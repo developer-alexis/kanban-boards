@@ -13,11 +13,63 @@
     <link rel="stylesheet" href="/frontend/css/layout.css">
     <link rel="stylesheet" href="/frontend/css/components.css">
     <link rel="stylesheet" href="/frontend/css/pages/dashboard.css">
-    <script src="/frontend/js/dashboard.js" defer></script>
+    <script type="module" src="/frontend/js/dashboard.js"></script>
 </head>
+<body class="page-dashboard">
+  <div class="layout-dashboard">
+    <header class="topbar">
+      <div class="user-chip">
+        <span class="user-chip-avatar" aria-hidden="true">
+          <img src="/frontend/assets/icons/account-profile-icon.svg" width="64" height="64" alt="">
+        </span>
+        <span class="user-chip-name" id="user-name">Usuario</span>
+      </div>
+      <button class="icon-button" id="logout-button" type="button" aria-label="Cerrar sesión" title="Cerrar sesión">
+        <img src="/frontend/assets/icons/exit-icon.svg" width="42" height="42" alt="">
+      </button>
+    </header>
 
-<body>
+    <main class="layout-dashboard-content">
+      <h1 class="layout-dashboard-title">Escoge tu proyecto</h1>
+      <div class="project-grid" id="project-grid"></div>
+    </main>
+  </div>
 
+  <!-- Crear / editar tablero (el mismo diálogo cambia de título) -->
+  <dialog class="modal" id="board-dialog" aria-labelledby="board-dialog-title">
+    <h2 class="modal-title" id="board-dialog-title">Crear tabla</h2>
+    <form class="modal-body" id="board-form" novalidate>
+      <div class="field">
+        <label class="field-label" for="board-name">Nombre del tablero</label>
+        <input class="field-input" id="board-name" name="name" type="text" placeholder="Nombre..."
+               maxlength="120" autocomplete="off" required aria-describedby="board-name-error">
+        <p class="field-error" id="board-name-error" aria-live="polite"></p>
+      </div>
+      <div class="field">
+        <label class="field-label" for="board-description">Descripción</label>
+        <textarea class="field-input" id="board-description" name="description"
+                  placeholder="Descripcion breve..." rows="4"></textarea>
+      </div>
+      <p class="form-status" id="board-status" role="status"></p>
+      <div class="modal-actions">
+        <button class="button button-secondary" type="button" id="board-cancel">Cancelar</button>
+        <button class="button button-primary" type="submit" id="board-submit">Aceptar</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- Confirmar eliminación-->
+  <dialog class="modal modal-small" id="delete-dialog"
+          aria-labelledby="delete-dialog-title" aria-describedby="delete-dialog-text">
+    <h2 class="modal-title" id="delete-dialog-title">Eliminar tablero</h2>
+    <div class="modal-body">
+      <p class="modal-text" id="delete-dialog-text"></p>
+      <p class="form-status" id="delete-status" role="status"></p>
+      <div class="modal-actions">
+        <button class="button button-secondary" type="button" id="delete-cancel">Cancelar</button>
+        <button class="button button-primary" type="button" id="delete-confirm">Eliminar</button>
+      </div>
+    </div>
+  </dialog>
 </body>
-
 </html>
