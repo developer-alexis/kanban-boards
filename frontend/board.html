@@ -1,23 +1,117 @@
 <!DOCTYPE html>
 <html lang="es">
-
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Proyecto</title>
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600;700&display=swap"
-        rel="stylesheet">
-    <link rel="stylesheet" href="/frontend/css/base.css">
-    <link rel="stylesheet" href="/frontend/css/layout.css">
-    <link rel="stylesheet" href="/frontend/css/components.css">
-    <link rel="stylesheet" href="/frontend/css/pages/board.css">
-    <script src="/frontend/js/board.js" defer></script>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Tablero Kanban</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/frontend/css/base.css">
+  <link rel="stylesheet" href="/frontend/css/layout.css">
+  <link rel="stylesheet" href="/frontend/css/components.css">
+  <link rel="stylesheet" href="/frontend/css/board.css">
+  <script src="/frontend/js/board.js" defer></script>
 </head>
-
 <body>
+  <!-- Barra superior de navegación -->
+  <header class="board-navbar">
+    <div class="navbar-left">
+      <a href="/frontend/dashboard.html" class="btn-back" title="Volver a mis tableros">
+        <img src="/frontend/assets/icons/arrow-icon.svg" alt="Volver">
+        <span>Tableros</span>
+      </a>
+    </div>
+    <div class="navbar-right">
+      <a id="btn-metrics" href="/frontend/metrics.html" class="btn btn-secondary">
+        <img src="/frontend/assets/icons/metrics-icon.svg" alt="Métricas">
+        <span>Ver métricas</span>
+      </a>
+      <button id="btn-logout" class="btn-icon" title="Cerrar sesión">
+        <img src="/frontend/assets/icons/exit-icon.svg" alt="Salir">
+      </button>
+    </div>
+  </header>
 
+  <!-- Sección superior: Título y descripción del tablero -->
+  <section class="board-header">
+    <div class="board-info">
+      <h1 id="board-title">Cargando tablero...</h1>
+      <p id="board-description" class="board-desc">Obteniendo detalles del proyecto...</p>
+    </div>
+    <div class="board-actions">
+      <button id="btn-new-column" class="btn btn-primary">
+        <img src="/frontend/assets/icons/plus-icon.svg" alt="Agregar">
+        <span>Nueva columna</span>
+      </button>
+    </div>
+  </section>
+
+  <!-- Alerta flotante para errores (ej. 409 Conflict por límite WIP alcanzado) -->
+  <div id="wip-toast" class="toast toast-error hidden" role="alert">
+    <span id="wip-toast-message">Límite de WIP alcanzado en la columna destino.</span>
+    <button id="btn-close-toast" type="button" aria-label="Cerrar alerta">&times;</button>
+  </div>
+
+  <!-- Contenedor principal de columnas Kanban -->
+  <main id="columns-container" class="board-columns" aria-label="Columnas del tablero">
+    <!-- Las columnas y tarjetas se renderizan dinámicamente desde board.js -->
+  </main>
+
+  <!-- Modal: Crear / Editar Columna -->
+  <dialog id="column-modal" class="modal">
+    <form id="column-form" class="modal-content">
+      <div class="modal-header">
+        <h2 id="column-modal-title">Nueva columna</h2>
+        <button type="button" class="btn-close-modal" data-close="column-modal">&times;</button>
+      </div>
+      <input type="hidden" id="column-id">
+      <div class="form-group">
+        <label for="column-name">Nombre de la columna *</label>
+        <input type="text" id="column-name" required maxlength="100" placeholder="Ej. En progreso">
+      </div>
+      <div class="form-group">
+        <label for="column-wip">Límite WIP (0 = sin límite)</label>
+        <input type="number" id="column-wip" min="0" value="0" required>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary" data-close="column-modal">Cancelar</button>
+        <button type="submit" class="btn btn-primary">Guardar columna</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- Modal: Crear / Editar Tarjeta -->
+  <dialog id="card-modal" class="modal">
+    <form id="card-form" class="modal-content">
+      <div class="modal-header">
+        <h2 id="card-modal-title">Nueva tarjeta</h2>
+        <button type="button" class="btn-close-modal" data-close="card-modal">&times;</button>
+      </div>
+      <input type="hidden" id="card-id">
+      <input type="hidden" id="card-column-id">
+      <div class="form-group">
+        <label for="card-title">Título *</label>
+        <input type="text" id="card-title" required maxlength="100" placeholder="Título de la tarea">
+      </div>
+      <div class="form-group">
+        <label for="card-description">Descripción</label>
+        <textarea id="card-description" rows="3" placeholder="Detalles de la tarea..."></textarea>
+      </div>
+      <div class="form-group">
+        <label for="card-priority">Prioridad</label>
+        <select id="card-priority">
+          <option value="baja">Baja</option>
+          <option value="media" selected>Media</option>
+          <option value="alta">Alta</option>
+        </select>
+      </div>
+      <div class="modal-footer">
+        <button type="button" id="btn-delete-card" class="btn btn-danger hidden">Eliminar</button>
+        <button type="button" class="btn btn-secondary" data-close="card-modal">Cancelar</button>
+        <button type="submit" class="btn btn-primary">Guardar tarjeta</button>
+      </div>
+    </form>
+  </dialog>
 </body>
-
 </html>
