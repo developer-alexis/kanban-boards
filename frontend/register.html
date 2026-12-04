@@ -13,11 +13,61 @@
     <link rel="stylesheet" href="/frontend/css/layout.css">
     <link rel="stylesheet" href="/frontend/css/components.css">
     <link rel="stylesheet" href="/frontend/css/pages/register.css">
-    <script src="/frontend/js/register.js" defer></script>
+    <script type="module" src="/frontend/js/register.js"></script>
 </head>
 
-<body>
+<body class="page-register">
+  <main class="layout-auth">
+    <section class="layout-auth-form">
+      <div class="auth-card">
+        <h1 class="auth-card-title">Bienvenido.</h1>
 
+        <form class="auth-form" id="register-form" novalidate>
+          <div class="field">
+            <label class="sr-only" for="name">Nombre</label>
+            <input class="field-input" id="name" name="name" type="text" placeholder="Nombre"
+                   autocomplete="name" maxlength="150" required aria-describedby="name-error">
+            <p class="field-error" id="name-error" aria-live="polite"></p>
+          </div>
+          <div class="field">
+            <label class="sr-only" for="email">E-mail</label>
+            <input class="field-input" id="email" name="email" type="email" placeholder="E-mail"
+                   autocomplete="email" maxlength="150" required aria-describedby="email-error">
+            <p class="field-error" id="email-error" aria-live="polite"></p>
+          </div>
+          <div class="field">
+            <label class="sr-only" for="password">Contraseña</label>
+            <input class="field-input" id="password" name="password" type="password" placeholder="Contraseña"
+                   autocomplete="new-password" required aria-describedby="password-error">
+            <p class="field-error" id="password-error" aria-live="polite"></p>
+          </div>
+          <div class="field">
+            <label class="sr-only" for="confirm">Confirma la contraseña</label>
+            <input class="field-input" id="confirm" name="confirm" type="password" placeholder="Confirma la contraseña"
+                   autocomplete="new-password" required aria-describedby="confirm-error">
+            <p class="field-error" id="confirm-error" aria-live="polite"></p>
+          </div>
+
+          <p class="form-status" id="form-status" role="status"></p>
+          <div class="auth-form-actions">
+            <button class="button button-primary button-large" type="submit">Registrarme</button>
+            <a class="button button-primary button-large" href="/frontend/login.html">Ya tengo cuenta</a>
+          </div>
+        </form>
+      </div>
+    </section>
+
+    <aside class="layout-auth-brand">
+      <div class="brand-stage">
+        <img class="brand-note brand-note-1" src="/frontend/assets/images/sticky-notes-pink.jpg" alt="nota rosa">
+        <img class="brand-note brand-note-2" src="/frontend/assets/images/sticky-notes-blue.jpg" alt="nota azul">
+        <p class="brand-stage-title"><span>Kanban</span> <span>boards</span></p>
+        <img class="brand-note brand-note-3" src="/frontend/assets/images/sticky-notes-yellow.jpg" alt="nota amarilla">
+        <img class="brand-note brand-note-4" src="/frontend/assets/images/sticky-notes-pink.jpg" alt="nota rosa">
+        <img class="brand-note brand-note-5" src="/frontend/assets/images/sticky-notes-green.jpg" alt="nota verde">
+      </div>
+    </aside>
+  </main>
 </body>
 
 </html>
