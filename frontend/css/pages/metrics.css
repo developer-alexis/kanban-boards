@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Métricas del Tablero - Kanban Boards</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/frontend/css/base.css">
+  <link rel="stylesheet" href="/frontend/css/layout.css">
+  <link rel="stylesheet" href="/frontend/css/components.css">
+  <link rel="stylesheet" href="/frontend/css/pages/metrics.css">
+  <script src="/frontend/js/config.js" defer></script>
+  <script src="/frontend/js/api.js" defer></script>
+  <script src="/frontend/js/metrics.js" defer></script>
+</head>
+<body class="metrics-page">
+  <!-- Barra superior igual al diseño de Figma -->
+  <header class="metrics-topbar">
+    <a id="back-to-board-btn" href="/frontend/board.html?id=1" class="metrics-back-btn" title="Volver al tablero">
+      <img src="/frontend/assets/icons/arrow-icon.svg" alt="Regresar">
+    </a>
+    <h1 id="metrics-board-title" class="metrics-topbar__title">Métricas de Título del proyecto</h1>
+  </header>
+
+  <main class="metrics-container">
+    <!-- Fila superior: KPIs principales (Total tarjetas, Progreso, WIP, Cycle Time) -->
+    <section class="metrics-kpi-grid" aria-label="Indicadores clave">
+      <article class="kpi-card">
+        <span class="kpi-card__label">No. de tarjetas</span>
+        <strong id="kpi-total-cards" class="kpi-card__value">0</strong>
+        <span class="kpi-card__sub">Total en el tablero</span>
+      </article>
+
+      <article class="kpi-card">
+        <span class="kpi-card__label">Progreso medio</span>
+        <strong id="kpi-avg-progress" class="kpi-card__value">0%</strong>
+        <span class="kpi-card__sub">Tarjetas completadas</span>
+      </article>
+
+      <article class="kpi-card">
+        <span class="kpi-card__label">Cycle Time promedio</span>
+        <strong id="kpi-cycle-time" class="kpi-card__value">--</strong>
+        <span class="kpi-card__sub">En progreso → Hecho</span>
+      </article>
+
+      <article class="kpi-card">
+        <span class="kpi-card__label">Columnas en límite WIP</span>
+        <strong id="kpi-wip-alerts" class="kpi-card__value">0</strong>
+        <span class="kpi-card__sub">Estado actual de capacidad</span>
+      </article>
+    </section>
+
+    <!-- Fila inferior: Desglose por columna (WIP actual vs límite) y Tasas por prioridad -->
+    <section class="metrics-charts-grid">
+      <!-- Panel 1: Tarjetas por columna y WIP actual vs límite -->
+      <article class="chart-panel">
+        <h2 class="chart-panel__title">Tarjetas por columna y WIP actual vs. límite</h2>
+        <div class="chart-panel__content">
+          <p class="chart-panel__desc">
+            Distribución actual de trabajo por estado y comparación contra el límite WIP configurado en cada carril.
+          </p>
+          <div id="columns-wip-list" class="wip-bars-list"></div>
+        </div>
+      </article>
+
+      <!-- Panel 2: Tasas por prioridad (Alta, Media, Baja) -->
+      <article class="chart-panel">
+        <h2 class="chart-panel__title">Tasas por prioridad</h2>
+        <div class="chart-panel__content chart-panel__content--split">
+          <div class="priority-legend" id="priority-legend-list"></div>
+          <div id="priority-donut" class="priority-donut" aria-label="Gráfica circular de prioridades">
+            <span id="priority-donut-center" class="priority-donut__center">0</span>
+          </div>
+        </div>
+      </article>
+    </section>
+  </main>
+
+  <!-- Acceso rápido al tablero en esquina inferior derecha -->
+  <a id="bottom-board-link" href="/frontend/board.html?id=1" class="board-fab" title="Ir al tablero Kanban">
+    <img src="/frontend/assets/icons/board-icon.svg" alt="Tablero">
+  </a>
+</body>
+</html>
