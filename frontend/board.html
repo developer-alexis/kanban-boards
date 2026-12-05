@@ -1,23 +1,113 @@
 <!DOCTYPE html>
 <html lang="es">
-
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Proyecto</title>
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600;700&display=swap"
-        rel="stylesheet">
-    <link rel="stylesheet" href="/frontend/css/base.css">
-    <link rel="stylesheet" href="/frontend/css/layout.css">
-    <link rel="stylesheet" href="/frontend/css/components.css">
-    <link rel="stylesheet" href="/frontend/css/pages/board.css">
-    <script src="/frontend/js/board.js" defer></script>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Tablero Kanban - Kanban Boards</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/frontend/css/base.css">
+  <link rel="stylesheet" href="/frontend/css/layout.css">
+  <link rel="stylesheet" href="/frontend/css/components.css">
+  <link rel="stylesheet" href="/frontend/css/pages/board.css">
+  <script src="/frontend/js/config.js" defer></script>
+  <script src="/frontend/js/api.js" defer></script>
+  <script src="/frontend/js/board.js" defer></script>
 </head>
+<body class="board-page">
+  <header class="board-topbar">
+    <h1 id="board-title" class="board-topbar__title">Cargando tablero...</h1>
+    <p id="board-description" class="board-topbar__desc"></p>
+  </header>
 
-<body>
+  <div class="board-subbar">
+    <button id="toggle-sidebar-btn" class="sidebar-toggle-btn" title="Menú de proyectos">
+      <img src="/frontend/assets/icons/arrow-icon.svg" alt="Abrir menú">
+    </button>
+    <div style="flex: 1;"></div>
+    <button id="open-new-column-btn" class="add-column-btn" title="Agregar columna">
+      <img src="/frontend/assets/icons/plus-icon.svg" alt="Nueva columna">
+    </button>
+  </div>
 
+  <div class="board-workspace">
+    <aside id="board-sidebar" class="board-sidebar is-collapsed">
+      <div>
+        <div class="sidebar-profile">
+          <img src="/frontend/assets/icons/account-profile-icon.svg" alt="Perfil">
+          <span id="sidebar-user-name">Usuario</span>
+        </div>
+        <div id="sidebar-projects-list" class="sidebar-projects"></div>
+      </div>
+      <div class="sidebar-footer">
+        <a href="/frontend/dashboard.html" class="sidebar-icon-btn" title="Mis tableros">
+          <img src="/frontend/assets/icons/board-icon.svg" alt="Tableros">
+        </a>
+        <button id="sidebar-logout-btn" class="sidebar-icon-btn" title="Cerrar sesión">
+          <img src="/frontend/assets/icons/exit-icon.svg" alt="Salir">
+        </button>
+      </div>
+    </aside>
+
+    <main id="columns-container" class="columns-scroll-area"></main>
+  </div>
+
+  <a id="metrics-link-btn" class="metrics-fab" href="/frontend/metrics.html?id=1" title="Ver métricas del tablero">
+    <img src="/frontend/assets/icons/metrics-icon.svg" alt="Métricas">
+  </a>
+
+  <!-- Alerta de límite WIP alcanzado (409 Conflict) -->
+  <div id="wip-toast" class="wip-alert-toast" role="alert">
+    <div class="wip-alert-toast__header">
+      <span id="wip-toast-message">Límite de trabajo en progreso (WIP) alcanzado.</span>
+      <button id="wip-toast-close" type="button" class="wip-alert-toast__close">X</button>
+    </div>
+    <button id="wip-toast-ok" type="button" class="wip-alert-toast__ok">Aceptar</button>
+  </div>
+
+  <!-- Modal Nueva / Editar Tarjeta -->
+  <div id="card-modal-backdrop" class="kanban-modal-backdrop">
+    <div id="card-modal-box" class="postit-modal priority-media">
+      <div class="priority-dots" title="Prioridad">
+        <button type="button" class="priority-dot" data-priority="baja" title="Baja (Verde)"></button>
+        <button type="button" class="priority-dot is-selected" data-priority="media" title="Media (Amarillo)"></button>
+        <button type="button" class="priority-dot" data-priority="alta" title="Alta (Rojo)"></button>
+      </div>
+      <form id="card-form" class="postit-modal__form">
+        <strong id="card-modal-heading">Nueva tarjeta</strong>
+        <input type="hidden" id="card-id-input">
+        <input type="hidden" id="card-column-id-input">
+        <input type="hidden" id="card-priority-input" value="media">
+        <input type="text" id="card-title-input" class="postit-modal__input" placeholder="Título de la tarjeta" maxlength="100" required>
+        <textarea id="card-desc-input" class="postit-modal__textarea" placeholder="Descripción..."></textarea>
+        <div class="postit-modal__actions">
+          <button type="button" id="delete-card-btn" class="btn-danger-sm" style="display:none;">Eliminar</button>
+          <button type="button" id="cancel-card-btn" class="btn-neutral-sm">Cancelar</button>
+          <button type="submit" class="btn-dark-sm">Guardar</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal Nueva / Editar Columna con Límite WIP -->
+  <div id="column-modal-backdrop" class="kanban-modal-backdrop">
+    <form id="column-form" class="column-modal-box">
+      <h3 id="column-modal-heading">Nueva columna</h3>
+      <input type="hidden" id="column-id-input">
+      <div class="modal-field">
+        <label for="column-name-input">Nombre de la columna *</label>
+        <input type="text" id="column-name-input" placeholder="Ej. En progreso" maxlength="100" required>
+      </div>
+      <div class="modal-field">
+        <label for="column-wip-input">Límite WIP (0 = sin límite)</label>
+        <input type="number" id="column-wip-input" min="0" value="0" required>
+      </div>
+      <div class="column-modal-actions">
+        <button type="button" id="cancel-column-btn" class="btn-neutral-sm">Cancelar</button>
+        <button type="submit" class="btn-teal-sm">Guardar</button>
+      </div>
+    </form>
+  </div>
 </body>
-
 </html>
