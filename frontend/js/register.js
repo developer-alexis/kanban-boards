@@ -1,4 +1,5 @@
 import { registerUser } from './api.js';
+import { LIMITS } from './config.js';
 
 const form = document.querySelector('#register-form');
 const status = document.querySelector('#form-status');
@@ -8,23 +9,26 @@ const input = (id) => form.elements.namedItem(id);
 // El backend (Go) mide en bytes, no en caracteres: "ñ" ocupa 2 bytes
 const bytes = (text) => new TextEncoder().encode(text).length;
 
+input('name').maxLength = LIMITS.userName;
+input('email').maxLength = LIMITS.email;
+
 const validators = {
   name(value) {
     if (!value.trim()) return 'Escribe tu nombre.';
-    if (bytes(value.trim()) > 150) return 'El nombre es demasiado largo.';
+    if (bytes(value.trim()) > LIMITS.userName) return 'El nombre es demasiado largo.';
     return '';
   },
   email(value) {
     if (!value.trim()) return 'Escribe tu e-mail.';
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value.trim())) return 'El e-mail no es válido.';
-    if (bytes(value.trim()) > 150) return 'El e-mail es demasiado largo.';
+    if (bytes(value.trim()) > LIMITS.email) return 'El e-mail es demasiado largo.';
     return '';
   },
   password(value) {
     // Mínimo 8 caracteres (el backend exige 8 bytes; esto es un poco más estricto)
-    if ([...value].length < 8) return 'Usa al menos 8 caracteres.';
+    if ([...value].length < LIMITS.passwordMin) return 'Usa al menos 8 caracteres.';
     // bcrypt admite 72 bytes, no 72 caracteres
-    if (bytes(value) > 72) return 'La contraseña es demasiado larga.';
+    if (bytes(value) > LIMITS.passwordMax) return 'La contraseña es demasiado larga.';
     return '';
   },
   confirm(value) {
