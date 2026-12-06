@@ -1,5 +1,5 @@
 // Cliente de la API (ver openapi.yaml).
-export const API_BASE_URL = 'http://localhost:8080';
+import { API_BASE_URL, REQUEST_TIMEOUT_MS } from './config.js';
 
 export class ApiError extends Error {
   constructor(message, status) {
@@ -16,7 +16,7 @@ async function request(path, { method = 'GET', body } = {}) {
       method,
       headers: body ? { 'Content-Type': 'application/json' } : {},
       body: body ? JSON.stringify(body) : undefined,
-      signal: AbortSignal.timeout(10000),
+      signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
     });
   } catch {
     throw new ApiError('network error', 0);
