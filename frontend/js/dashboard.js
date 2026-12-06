@@ -4,11 +4,11 @@ import { ApiError, listBoards, getBoard, createBoard, updateBoard, deleteBoard }
 import { getToken, getUser, clearSession } from './session.js';
 import { buildBoardPreview } from './board-preview.js';
 
-const ICON_TRASH = '<img src="/frontend/assets/icons/trash-icon.svg" width="13" height="18" alt="">';
-const ICON_EDIT = '<img src="/frontend/assets/icons/edit-icon.svg" width="17" height="17" alt="">';
-const ICON_PLUS = '<img src="/frontend/assets/icons/plus-icon.svg" width="46" height="46" alt="">';
+const ICON_TRASH = '<img src="assets/icons/trash.svg" width="13" height="18" alt="">';
+const ICON_EDIT = '<img src="assets/icons/edit.svg" width="17" height="17" alt="">';
 
 const grid = document.querySelector('#project-grid');
+const addTile = grid.querySelector('.project-add'); // botón "+", fijo en el HTML
 const userName = document.querySelector('#user-name');
 const logoutButton = document.querySelector('#logout-button');
 
@@ -28,6 +28,7 @@ const deleteConfirm = document.querySelector('#delete-confirm');
 const deleteCancel = document.querySelector('#delete-cancel');
 
 let boards = [];                 // tableros de GET /boards
+let loaded = false;              // true cuando GET /boards respondió bien
 const details = new Map();       // boardId -> detalle (para la miniatura)
 let editingId = null;            // null = creando
 let deletingId = null;
@@ -106,18 +107,6 @@ function createCard(board) {
   return card;
 }
 
-function createAddTile() {
-  const tile = el('div', 'project-add');
-  const button = el('button', 'project-add-button');
-  button.type = 'button';
-  button.id = 'add-board';
-  button.dataset.action = 'create';
-  button.setAttribute('aria-label', 'Crear tablero');
-  button.innerHTML = ICON_PLUS;
-  tile.append(button);
-  return tile;
-}
-
 function showMessage(text, type) {
   const message = el('p', 'project-grid-message', text);
   message.setAttribute('role', 'status');
@@ -130,7 +119,7 @@ function render() {
   if (boards.length === 0) {
     children.push(showMessage('Aún no tienes tableros. Crea el primero con el botón +.'));
   }
-  children.push(...boards.map(createCard), createAddTile());
+  children.push(...boards.map(createCard), addTile);
   grid.replaceChildren(...children);
 }
 
@@ -150,7 +139,7 @@ function loadPreview(board) {
 }
 
 async function loadBoards() {
-  grid.replaceChildren(showMessage('Cargando tableros…'));
+  grid.replaceChildren(showMessage('Cargando tableros…'), addTile);
   try {
     boards = await listBoards();
   } catch (error) {
@@ -160,9 +149,10 @@ async function loadBoards() {
     retry.addEventListener('click', loadBoards);
     const message = showMessage(messageFor(error, 'No se pudieron cargar los tableros.'), 'error');
     message.append(el('br'), retry);
-    grid.replaceChildren(message);
+    grid.replaceChildren(message, addTile);
     return;
   }
+  loaded = true;
   render();
   boards.forEach(loadPreview);
 }
@@ -217,6 +207,13 @@ boardForm.addEventListener('submit', async (event) => {
 
   try {
     const body = { name, description: description || null };
+    if (editingId === null && !loaded) {
+      // La lista nunca cargó: se crea y se recarga todo desde el servidor
+      await createBoard(body);
+      boardDialog.close();
+      loadBoards();
+      return;
+    }
     if (editingId === null) {
       const created = await createBoard(body);
       boards.push(created);
