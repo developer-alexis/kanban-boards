@@ -19,3 +19,19 @@ export const PAGES = Object.freeze({
   board: 'board.html',
   metrics: 'metrics.html',
 });
+// Límites de campos (openapi.yaml)
+export const LIMITS = Object.freeze({
+  userName: 150,
+  email: 150,
+  passwordMin: 8,
+  passwordMax: 72,   // bytes, por bcrypt
+  boardName: 120,
+  columnName: 100,
+  cardTitle: 100,
+  labelName: 50,
+  wipLimitMin: 1,    // wip_limit: null = sin límite
+});
+
+export const CARD_PRIORITIES = Object.freeze(['alta', 'media', 'baja']);
+export const DEFAULT_CARD_COLOR = '#FEFF9C';
+export const HEX_COLOR = /^#[0-9A-Fa-f]{6}$/; // la API la guarda en mayúsculas
