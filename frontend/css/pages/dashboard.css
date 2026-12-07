@@ -1,0 +1,248 @@
+/* =========================================================
+   DASHBOARD.CSS — Selección de proyecto
+   Esta pantalla NO usa la escala --u: es responsiva y
+   las medidas son las de Figma en px. Se fija --u en 1px
+   para que topbar, modal y campos (components.css) salgan
+   a su tamaño exacto de diseño.
+   ========================================================= */
+.page-dashboard { --u: 1px; }
+
+/* ---------- Estructura ---------- */
+.layout-dashboard { min-height: 100vh; min-height: 100dvh; }
+
+.layout-dashboard-content {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: clamp(32px, 4.3vw, 62px) 24px 64px;
+}
+
+.layout-dashboard-title {
+  margin-bottom: clamp(32px, 5.8vw, 84px);
+  font-size: clamp(36px, 4.45vw, 64px);
+  line-height: 1.08;
+  text-align: center;
+}
+
+/* ---------- Barra superior (Figma: padding 18, avatar 64) ---------- */
+.page-dashboard .topbar { padding-inline: 18px; }
+.page-dashboard .user-chip-avatar {
+  width: 64px;
+  background: none;
+  color: #1D1B20;
+  font-size: inherit;
+}
+.page-dashboard .user-chip-avatar img { width: 100%; height: 100%; }
+.page-dashboard .icon-button > img { width: 42px; height: 42px; }
+
+/* ---------- Cuadrícula: 4 -> 3 -> 2 -> 1 columnas, centrada ---------- */
+.project-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 270px));
+  justify-content: center;
+  column-gap: 25px;
+  row-gap: 32px;
+  width: 100%;
+}
+@media (max-width: 1202px) { .project-grid { grid-template-columns: repeat(3, minmax(0, 270px)); } }
+@media (max-width: 907px)  { .project-grid { grid-template-columns: repeat(2, minmax(0, 270px)); } }
+@media (max-width: 612px)  { .project-grid { grid-template-columns: minmax(0, 270px); } }
+
+/* Mensaje (cargando, error, vacío): ocupa toda la fila */
+.project-grid-message {
+  grid-column: 1 / -1;
+  font-size: 18px;
+  text-align: center;
+}
+.project-grid-message[data-type="error"] { color: var(--color-danger); }
+.project-grid-message .button { margin-top: 12px; }
+
+/* Botón "+" (ocupa una celda como una tarjeta) */
+.project-add {
+  display: grid;
+  place-items: center;
+  height: 200px;
+}
+.project-add-button {
+  display: grid;
+  place-items: center;
+  width: 64px;
+  height: 64px;
+  border-radius: 50%;
+  color: #1D1B20;
+  transition: scale var(--transition-fast);
+}
+.project-add-button:hover { scale: 1.1; }
+.project-add-button img { width: 46px; height: 46px; }
+
+/* ---------- Tarjeta de proyecto ---------- */
+.project-card {
+  position: relative;
+  height: 200px;
+  overflow: hidden;
+  border-radius: 16px;
+  background: var(--color-surface-muted);
+  transition: transform 200ms ease;
+}
+.project-card:hover,
+.project-card:focus-within {
+  z-index: 2;
+  transform: scale(1.04);
+}
+
+.project-card-link {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+}
+
+.project-card-preview { position: absolute; inset: 0; }
+
+.project-card-info {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 5.5px;
+  height: 86px;
+  padding: 12px 18px 18px 12px;
+  border-radius: 8px 8px 16px 16px;
+  background: var(--color-card-info);
+  font-family: var(--font-family-alt);
+}
+/* base.css fija line-height en todos los <p>; aquí va ajustado al diseño */
+.project-card-info p { line-height: 1.15; }
+.project-card-name,
+.project-card-description {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.project-card-name        { font-size: 16px; }
+.project-card-date        { font-size: 9px; }
+.project-card-description { font-size: 12px; }
+.project-card-description-empty { color: var(--color-text-muted); }
+
+/* Barra negra con eliminar / editar: baja desde arriba al pasar el cursor */
+.project-card-actions {
+  position: absolute;
+  inset: 0 0 auto;
+  z-index: 1;
+  display: flex;
+  justify-content: space-between;
+  height: 39px;
+  padding: 8px 9.75px 5.25px 8px;
+  border-radius: 16px 16px 0 0;
+  background: rgba(0, 0, 0, 0.73);
+  color: var(--color-text-inverse);
+  transform: translateY(-100%);
+  transition: transform 200ms ease;
+}
+.project-card:hover .project-card-actions,
+.project-card:focus-within .project-card-actions { transform: translateY(0); }
+
+.project-card-action {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 25px;
+  height: 25px;
+  border-radius: 4px;
+}
+.project-card-action::before { content: ""; position: absolute; inset: -6px; } /* zona de clic mayor */
+/* los iconos de Figma traen su propio tamaño (trash 13x18, edit 17x17) */
+.project-card-action img { max-width: none; }
+.project-card-action:hover { background: rgba(255, 255, 255, 0.2); }
+.project-card-actions :focus-visible { outline-color: var(--color-aqua); outline-offset: 0; }
+
+/* Sin cursor (táctil): sin zoom y con la barra siempre visible */
+@media (hover: none) {
+  .project-card:hover,
+  .project-card:focus-within { transform: none; }
+  .project-card-actions { transform: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .project-card,
+  .project-card-actions,
+  .project-add-button { transition: none; }
+}
+
+/* ---------- Miniatura del tablero (js/board-preview.js) ---------- */
+.board-preview {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  background: var(--color-background);
+  font-family: var(--font-family-alt);
+}
+.board-preview p { line-height: 1.2; }
+.board-preview-header {
+  display: flex;
+  gap: 6px;
+  align-items: baseline;
+  height: 24px;
+  padding: 7px 8px 0;
+  overflow: hidden;
+  background: var(--color-board-header);
+  color: var(--color-text-inverse);
+  font-size: 7px;
+  white-space: nowrap;
+}
+.board-preview-title { flex: none; max-width: 40%; overflow: hidden; text-overflow: ellipsis; }
+.board-preview-subtitle { overflow: hidden; text-overflow: ellipsis; opacity: 0.7; font-size: 5px; }
+
+.board-preview-columns { display: flex; flex: 1; min-height: 0; }
+.board-preview-column {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  border-left: 1px solid var(--color-column-header);
+}
+.board-preview-column:first-child { border-left: 0; }
+.board-preview-column-name {
+  height: 16px;
+  padding: 4px 3px 0;
+  overflow: hidden;
+  background: var(--color-column-header);
+  font-size: 6px;
+  text-align: center;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.board-preview-notes {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  align-content: start;
+  gap: 5px;
+  padding: 6px 5px;
+}
+.board-preview-note {
+  aspect-ratio: 1;
+  background: var(--note-default);
+  rotate: -2deg;
+}
+.board-preview-note:nth-child(even) { rotate: 2deg; }
+.board-preview-column-empty .board-preview-column-name { background: var(--color-surface); }
+
+/* ---------- Diálogos ---------- */
+/* Botones: gap de 184px en Figma; se acercan solos si el diálogo es angosto */
+.page-dashboard .modal-actions {
+  justify-content: space-between;
+  width: 100%;
+  max-width: 424px;
+  margin-inline: auto;
+}
+.modal-small {
+  width: min(calc(100% - 32px), 420px);
+  padding: 32px 40px;
+}
+.modal-small .modal-title { margin-bottom: 20px; }
+.modal-small .modal-body { gap: 20px; }
+.modal-text {
+  font-size: 18px;
+  line-height: 1.4;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
