@@ -3,185 +3,176 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Tablero Kanban - PonySalvaje</title>
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <title>Tablero Kanban</title>
   <link rel="stylesheet" href="/frontend/css/base.css">
   <link rel="stylesheet" href="/frontend/css/layout.css">
   <link rel="stylesheet" href="/frontend/css/components.css">
   <link rel="stylesheet" href="/frontend/css/pages/board.css">
-  <script type="module" src="/frontend/js/board.js"></script>
 </head>
 <body class="board-page">
-  <!-- Barra superior oscura (#5A5A5A) -->
+  <!-- Barra superior oscura -->
   <header class="board-topbar">
     <h1 id="board-title" class="board-topbar__title">Cargando tablero...</h1>
     <p id="board-description" class="board-topbar__desc"></p>
   </header>
 
-  <!-- Sub-barra gris (#D9D9D9) con botón turquesa de sidebar y botón + columna -->
-  <div class="board-subbar">
-    <button id="toggle-sidebar-btn" type="button" class="sidebar-toggle-btn" title="Menú de proyectos">
-      <img src="/frontend/assets/icons/arrow-icon.svg" alt="Abrir menú">
-    </button>
-    <div class="board-subbar__spacer"></div>
-    <button id="open-new-column-btn" type="button" class="add-column-btn" title="Agregar columna">
-      <img src="/frontend/assets/icons/plus-icon.svg" alt="Nueva columna">
-    </button>
+  <!-- Alerta flotante de límite WIP (409 Conflict) -->
+  <div id="wip-toast" class="wip-toast" role="alert" aria-live="assertive" hidden>
+    <div class="wip-toast__content">
+      <strong class="wip-toast__title">Límite WIP alcanzado</strong>
+      <p id="wip-toast-message" class="wip-toast__msg"></p>
+    </div>
+    <button type="button" id="wip-toast-close" class="wip-toast__close" aria-label="Cerrar alerta">&times;</button>
   </div>
 
-  <!-- Área de trabajo: Sidebar desplegable + Columnas -->
+  <!-- Contenedor principal -->
   <div class="board-workspace">
-    <aside id="board-sidebar" class="board-sidebar is-collapsed">
-      <div class="sidebar-top">
-        <div class="sidebar-profile">
-          <img src="/frontend/assets/icons/account-profile-icon.svg" alt="Perfil">
-          <span id="sidebar-user-name">Nombre del usuario</span>
-        </div>
-        <p class="sidebar-section-label">Otros proyectos ▾</p>
-        <div id="sidebar-projects-list" class="sidebar-projects"></div>
+    <!-- Menú lateral turquesa desplegable -->
+    <aside id="board-sidebar" class="board-sidebar" aria-label="Menú del proyecto">
+      <div class="board-sidebar__header">
+        <button type="button" id="toggle-sidebar-btn" class="sidebar-toggle-btn" title="Mostrar u ocultar menú" aria-expanded="true">
+          <img src="/frontend/assets/icons/arrow-icon.svg" alt="Alternar menú" class="sidebar-toggle-btn__icon">
+        </button>
       </div>
 
-      <div class="sidebar-footer">
-        <button id="open-invite-modal-btn" type="button" class="sidebar-icon-btn" title="Invitar colaborador">
-          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/>
-            <circle cx="9" cy="7" r="4"/>
-            <line x1="19" y1="8" x2="19" y2="14"/>
-            <line x1="22" y1="11" x2="16" y2="11"/>
-          </svg>
-        </button>
-        <button id="sidebar-logout-btn" type="button" class="sidebar-icon-btn" title="Cerrar sesión">
-          <img src="/frontend/assets/icons/exit-icon.svg" alt="Salir">
-        </button>
+      <div class="board-sidebar__body">
+        <div class="sidebar-user">
+          <img src="/frontend/assets/icons/account-profile-icon.svg" alt="Perfil" class="sidebar-user__avatar">
+          <span id="sidebar-user-name" class="sidebar-user__name">Usuario</span>
+        </div>
+
+        <nav class="sidebar-projects" aria-label="Otros proyectos">
+          <p class="sidebar-projects__label">Otros proyectos</p>
+          <ul id="sidebar-projects-list" class="sidebar-projects__list"></ul>
+        </nav>
+
+        <div class="board-sidebar__footer">
+          <button type="button" id="open-invite-modal-btn" class="sidebar-action-btn" title="Invitar colaborador">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M16 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path>
+              <circle cx="8.5" cy="7" r="4"></circle>
+              <line x1="20" y1="8" x2="20" y2="14"></line>
+              <line x1="23" y1="11" x2="17" y2="11"></line>
+            </svg>
+          </button>
+          <button type="button" id="logout-btn" class="sidebar-action-btn" title="Cerrar sesión">
+            <img src="/frontend/assets/icons/exit-icon.svg" alt="Cerrar sesión">
+          </button>
+        </div>
       </div>
     </aside>
 
-    <main id="columns-container" class="columns-scroll-area"></main>
+    <!-- Área de columnas del tablero -->
+    <main class="board-canvas">
+      <div id="columns-container" class="board-columns" aria-live="polite"></div>
+
+      <button type="button" id="add-column-btn" class="add-column-btn" title="Agregar columna">
+        <img src="/frontend/assets/icons/plus-icon.svg" alt="Agregar columna">
+      </button>
+    </main>
   </div>
 
-  <!-- Acceso rápido a métricas (esquina inferior derecha) -->
-  <a id="metrics-link-btn" class="metrics-fab" href="/frontend/metrics.html?id=1" title="Ver métricas del tablero">
+  <!-- Botón flotante hacia vista de métricas -->
+  <a id="metrics-link-btn" href="/frontend/metrics.html?id=1" class="floating-metrics-btn" title="Ver métricas del tablero">
     <img src="/frontend/assets/icons/metrics-icon.svg" alt="Métricas">
   </a>
 
-  <!-- Alerta flotante de límite WIP alcanzado (409 Conflict) -->
-  <div id="wip-toast" class="wip-alert-toast" role="alert">
-    <div class="wip-alert-toast__header">
-      <span id="wip-toast-message">Límite de trabajo en progreso (WIP) alcanzado.</span>
-      <button id="wip-toast-close" type="button" class="wip-alert-toast__close">X</button>
-    </div>
-    <button id="wip-toast-ok" type="button" class="wip-alert-toast__ok">Aceptar</button>
-  </div>
+  <!-- Modal: Nueva / Editar Columna -->
+  <dialog id="column-dialog" class="modal-dialog" aria-labelledby="column-dialog-title">
+    <form id="column-form" class="modal-form">
+      <h2 id="column-dialog-title" class="modal-title">Nueva columna</h2>
+      <input type="hidden" id="column-id-input">
 
-  <!-- Modal 1: Invitar colaborador (basado en diseño de modal blanco redondeado) -->
-  <div id="invite-modal-backdrop" class="kanban-modal-backdrop">
-    <div class="invite-modal-box" role="dialog" aria-modal="true" aria-labelledby="invite-modal-heading">
-      <h2 id="invite-modal-heading" class="invite-modal__title">Invitar colaborador</h2>
+      <div class="modal-field">
+        <label for="column-name-input">Nombre de la columna *</label>
+        <input type="text" id="column-name-input" required maxlength="100" placeholder="Ej. Review / QA">
+      </div>
 
-      <form id="invite-form" class="invite-modal__form" novalidate>
-        <div class="invite-field">
-          <label for="invite-user-input" class="invite-field__label">Invitar usuario (ID, email)</label>
-          <input
-            type="text"
-            id="invite-user-input"
-            class="invite-field__input"
-            placeholder="Ej. 2 o edgar@kanban.local"
-            autocomplete="off"
-            required
-          />
-          <p id="invite-feedback-msg" class="invite-feedback hidden" role="alert"></p>
-        </div>
+      <div class="modal-field">
+        <label for="column-wip-input">Límite WIP (0 = sin límite)</label>
+        <input type="number" id="column-wip-input" min="0" value="0" required>
+      </div>
 
-        <div class="invite-field">
-          <label class="invite-field__label">Integrantes</label>
-          <ul id="board-members-list" class="members-list-box">
-            <li class="members-list__empty">Cargando integrantes...</li>
-          </ul>
-        </div>
+      <div class="modal-actions">
+        <button type="button" id="cancel-column-btn" class="btn-secondary">Cancelar</button>
+        <button type="submit" class="btn-primary">Guardar</button>
+      </div>
+    </form>
+  </dialog>
 
-        <div class="invite-modal__actions">
-          <button type="button" id="cancel-invite-btn" class="btn-pill btn-pill--cancel">Cancelar</button>
-          <button type="submit" id="submit-invite-btn" class="btn-pill btn-pill--accept">Aceptar</button>
-        </div>
-      </form>
-    </div>
-  </div>
+  <!-- Modal: Nueva / Editar Tarjeta -->
+  <dialog id="card-dialog" class="modal-dialog modal-dialog--note" aria-labelledby="card-dialog-title">
+    <form id="card-form" class="modal-form">
+      <h2 id="card-dialog-title" class="modal-title">Nueva tarjeta</h2>
+      <input type="hidden" id="card-id-input">
+      <input type="hidden" id="card-column-id-input">
 
-  <!-- Modal 2: Nueva / Editar Tarjeta (Prioridad separada + input type="color") -->
-  <div id="card-modal-backdrop" class="kanban-modal-backdrop">
-    <div id="card-modal-box" class="postit-modal">
-      <form id="card-form" class="postit-modal__form">
-        <strong id="card-modal-heading" class="postit-modal__heading">Nueva tarjeta</strong>
-        <input type="hidden" id="card-id-input">
-        <input type="hidden" id="card-column-id-input">
+      <div class="modal-field">
+        <label for="card-title-input">Título *</label>
+        <input type="text" id="card-title-input" required maxlength="100" placeholder="Título de la tarea">
+      </div>
 
-        <div class="postit-field">
-          <label for="card-title-input">Título *</label>
-          <input type="text" id="card-title-input" class="postit-modal__input" placeholder="Título" maxlength="100" required>
-        </div>
+      <div class="modal-field">
+        <label for="card-desc-input">Descripción</label>
+        <textarea id="card-desc-input" rows="3" placeholder="Detalles o criterios de aceptación"></textarea>
+      </div>
 
-        <div class="postit-field">
-          <label for="card-priority-select">Prioridad</label>
-          <select id="card-priority-select" class="postit-modal__select">
+      <div class="modal-row">
+        <div class="modal-field">
+          <label for="card-priority-input">Prioridad</label>
+          <select id="card-priority-input">
             <option value="alta">Alta</option>
             <option value="media" selected>Media</option>
             <option value="baja">Baja</option>
           </select>
         </div>
 
-        <div class="postit-colors-group">
-          <p class="postit-colors-group__title">Elige tus colores:</p>
-          <div class="postit-color-row">
-            <input type="color" id="foreground" name="foreground" value="#111827" />
-            <label for="foreground">Color de primer plano</label>
-          </div>
-          <div class="postit-color-row">
-            <input
-              type="color"
-              id="background"
-              name="background"
-              value="#fde047"
-              colorspace="display-p3"
-              alpha
-            />
-            <label for="background">Color de fondo</label>
+        <div class="modal-field">
+          <label for="card-color-input">Color de tarjeta</label>
+          <div class="color-picker-wrap">
+            <input type="color" id="card-color-input" value="#fde047">
+            <span id="card-color-hex" class="color-picker-hex">#fde047</span>
           </div>
         </div>
-
-        <div class="postit-field">
-          <label for="card-desc-input">Descripción</label>
-          <textarea id="card-desc-input" class="postit-modal__textarea" placeholder="Descripción..."></textarea>
-        </div>
-
-        <div class="postit-modal__actions">
-          <button type="button" id="delete-card-btn" class="btn-danger-sm hidden">Eliminar</button>
-          <button type="button" id="cancel-card-btn" class="btn-neutral-sm">Cancelar</button>
-          <button type="submit" class="btn-dark-sm">Guardar</button>
-        </div>
-      </form>
-    </div>
-  </div>
-
-  <!-- Modal 3: Nueva / Editar Columna con Límite WIP -->
-  <div id="column-modal-backdrop" class="kanban-modal-backdrop">
-    <form id="column-form" class="column-modal-box">
-      <h3 id="column-modal-heading">Nueva columna</h3>
-      <input type="hidden" id="column-id-input">
-      <div class="modal-field">
-        <label for="column-name-input">Nombre de la columna *</label>
-        <input type="text" id="column-name-input" placeholder="Ej. En progreso" maxlength="100" required>
       </div>
-      <div class="modal-field">
-        <label for="column-wip-input">Límite WIP (0 = sin límite)</label>
-        <input type="number" id="column-wip-input" min="0" value="0" required>
-      </div>
-      <div class="column-modal-actions">
-        <button type="button" id="cancel-column-btn" class="btn-neutral-sm">Cancelar</button>
-        <button type="submit" class="btn-teal-sm">Guardar</button>
+
+      <div class="modal-actions">
+        <button type="button" id="cancel-card-btn" class="btn-secondary">Cancelar</button>
+        <button type="submit" class="btn-primary">Guardar</button>
       </div>
     </form>
-  </div>
+  </dialog>
+
+  <!-- Modal: Invitar Colaborador (Estilo barra integrada + cierre X) -->
+  <dialog id="invite-member-dialog" class="modal-dialog modal-dialog--invite" aria-labelledby="invite-member-title">
+    <form id="invite-member-form" class="modal-form invite-modal" novalidate>
+      <header class="invite-modal__header">
+        <h2 id="invite-member-title" class="modal-title">Invitar colaborador</h2>
+        <button type="button" id="close-invite-modal-btn" class="invite-modal__close" aria-label="Cerrar ventana">&times;</button>
+      </header>
+
+      <div class="modal-field">
+        <label for="invite-user-input" class="invite-modal__label">Invitar usuario (ID o correo)</label>
+        <div class="invite-bar">
+          <input
+            type="text"
+            id="invite-user-input"
+            class="invite-bar__input"
+            placeholder="Ej. 2 o edgar@kanban.local"
+            autocomplete="off"
+          >
+          <button type="submit" id="submit-invite-btn" class="invite-bar__btn">Invitar</button>
+        </div>
+        <p id="invite-error-msg" class="invite-error-box" hidden></p>
+      </div>
+
+      <div class="modal-field">
+        <span class="invite-modal__label">Integrantes</span>
+        <ul id="board-members-list" class="members-box-list"></ul>
+      </div>
+    </form>
+  </dialog>
+
+  <script type="module" src="/frontend/js/board.js"></script>
 </body>
 </html>
