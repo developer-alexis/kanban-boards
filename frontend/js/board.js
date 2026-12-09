@@ -6,15 +6,6 @@ const PRIORITY_COLORS = {
   baja: '#86efac'
 };
 
-// Catálogo de usuarios del seed.sql para pruebas en vivo con o sin backend
-const SEED_USERS = [
-  { id: 1, name: 'Alexis Jair Fuentes Hernández', email: 'alexis@kanban.local' },
-  { id: 2, name: 'Edgar Arriaga Caracosa', email: 'edgar@kanban.local' },
-  { id: 3, name: 'Jonas Heliane Hurtado Zepeda', email: 'jonas@kanban.local' },
-  { id: 4, name: 'Iris Ivett', email: 'iivett0@t.co' },
-  { id: 5, name: 'Maryellen Pedrollo', email: 'mpedrollo1@prweb.com' }
-];
-
 const state = {
   boardId: Number(new URLSearchParams(window.location.search).get('id')) || 1,
   board: null,
@@ -43,7 +34,7 @@ async function apiFetch(path, options = {}) {
     'Content-Type': 'application/json',
     ...(options.headers || {})
   };
-  if (token && token !== 'demo') {
+  if (token) {
     headers.Authorization = `Bearer ${token}`;
   }
 
@@ -53,7 +44,7 @@ async function apiFetch(path, options = {}) {
     localStorage.removeItem('kanban.token');
     localStorage.removeItem('token');
     window.location.href = '/frontend/login.html';
-    throw new Error('No autorizado');
+    throw new Error('Sesión expirada o no autorizada');
   }
 
   let data = null;
@@ -71,77 +62,6 @@ async function apiFetch(path, options = {}) {
   return data;
 }
 
-function getDemoBoard(boardId) {
-  const key = `kanban.demo.board.${boardId}`;
-  const saved = localStorage.getItem(key);
-  if (saved) return JSON.parse(saved);
-
-  const initial = {
-    id: boardId,
-    name: 'Proyecto Integrador - Kanban MVP',
-    description: 'Desarrollo del tablero Kanban con Go, MySQL 8 y arquitectura DDD.',
-    members: [SEED_USERS[0]],
-    columns: [
-      {
-        id: 1,
-        name: 'Por hacer',
-        wip_limit: 0,
-        cards: [
-          {
-            id: 101,
-            column_id: 1,
-            title: 'Implementar endpoint de métricas',
-            description: 'Calcular cycle time y conteo por columna.',
-            priority: 'alta',
-            color: '#fca5a5'
-          }
-        ]
-      },
-      {
-        id: 2,
-        name: 'En progreso',
-        wip_limit: 2,
-        cards: [
-          {
-            id: 102,
-            column_id: 2,
-            title: 'Validar límite WIP (409)',
-            description: 'Bloquear movimiento cuando la columna alcance su límite.',
-            priority: 'media',
-            color: '#fde047'
-          },
-          {
-            id: 103,
-            column_id: 2,
-            title: 'Modal Invitar Colaborador',
-            description: 'Barra integrada estilo Discord con botón X.',
-            priority: 'baja',
-            color: '#86efac'
-          }
-        ]
-      },
-      {
-        id: 3,
-        name: 'Terminado',
-        wip_limit: 0,
-        cards: []
-      }
-    ]
-  };
-  localStorage.setItem(key, JSON.stringify(initial));
-  return initial;
-}
-
-function persistDemoBoard() {
-  if (!state.board) return;
-  const payload = {
-    ...state.board,
-    columns: state.columns,
-    members: state.members
-  };
-  localStorage.setItem(`kanban.demo.board.${state.boardId}`, JSON.stringify(payload));
-}
-
 function showWipToast(message) {
   const toast = document.getElementById('wip-toast');
   const msgEl = document.getElementById('wip-toast-message');
@@ -154,22 +74,23 @@ function showWipToast(message) {
   }, 4500);
 }
 
-function renderSidebar() {
-  const user = getSavedUser() || SEED_USERS[0];
+function escapeHtml(str) {
+  return String(str ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
+}
+
+function renderSidebar(currentUser = null) {
+  const user = currentUser || getSavedUser();
   const userNameEl = document.getElementById('sidebar-user-name');
-  if (userNameEl) userNameEl.textContent = user.name || 'Usuario';
+  if (userNameEl) userNameEl.textContent = user?.name || 'Usuario';
 
   const listEl = document.getElementById('sidebar-projects-list');
   if (!listEl) return;
 
-  const projects = state.boards.length
-    ? state.boards
-    : [
-        { id: 1, name: 'Proyecto Integrador - Kanban MVP' },
-        { id: 2, name: 'Diseño UI/UX y Documentación' }
-      ];
-
-  listEl.innerHTML = projects
+  listEl.innerHTML = state.boards
     .map(
       (b) => `
       <li>
@@ -249,40 +170,32 @@ function renderBoard() {
     .join('');
 }
 
+async function reloadBoardData() {
+  const boardData = await apiFetch(`/boards/${state.boardId}`);
+  state.board = boardData;
+  state.columns = Array.isArray(boardData.columns) ? boardData.columns : [];
+  state.members = Array.isArray(boardData.members) ? boardData.members : [];
+  renderBoard();
+}
+
 async function moveCardToColumn(cardId, targetColumnId) {
-  const sourceCol = state.columns.find((c) => (c.cards || []).some((card) => Number(card.id) === Number(cardId)));
-  const targetCol = state.columns.find((c) => Number(c.id) === Number(targetColumnId));
-  if (!sourceCol || !targetCol || Number(sourceCol.id) === Number(targetCol.id)) return;
-
-  const limit = Number(targetCol.wip_limit) || 0;
-  const targetCards = targetCol.cards || [];
-  if (limit > 0 && targetCards.length >= limit) {
-    showWipToast(`La columna "${targetCol.name}" ya alcanzó su límite WIP (${targetCards.length}/${limit}).`);
-    return;
-  }
-
   try {
     await apiFetch(`/cards/${cardId}/move`, {
       method: 'POST',
       body: JSON.stringify({ to_column_id: Number(targetColumnId) })
     });
+    await reloadBoardData();
   } catch (err) {
     if (err.status === 409) {
-      showWipToast(err.message);
-      return;
+      showWipToast(err.message || 'La columna destino alcanzó su límite WIP.');
+    } else {
+      showWipToast(err.message || 'No se pudo mover la tarjeta.');
     }
   }
-
-  const idx = sourceCol.cards.findIndex((c) => Number(c.id) === Number(cardId));
-  const [card] = sourceCol.cards.splice(idx, 1);
-  card.column_id = Number(targetColumnId);
-  targetCol.cards = [...targetCards, card];
-  persistDemoBoard();
-  renderBoard();
 }
 
 /* =========================================================
-   Lógica del Modal Invitar Colaborador
+   Modal Invitar Colaborador (Conectado directo a la API)
    ========================================================= */
 function resetInviteModalState() {
   const input = document.getElementById('invite-user-input');
@@ -329,14 +242,6 @@ function renderBoardMembers() {
     .join('');
 }
 
-function escapeHtml(str) {
-  return String(str ?? '')
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;');
-}
-
 async function init() {
   if (!getToken()) {
     window.location.href = '/frontend/login.html';
@@ -344,39 +249,41 @@ async function init() {
   }
 
   try {
-    const [boardData, boardsList] = await Promise.all([
+    const [me, boardData, boardsList] = await Promise.all([
+      apiFetch('/auth/me').catch(() => null),
       apiFetch(`/boards/${state.boardId}`),
       apiFetch('/boards').catch(() => [])
     ]);
+
+    if (me) {
+      localStorage.setItem('kanban.user', JSON.stringify(me));
+    }
+
     state.board = boardData;
     state.boards = Array.isArray(boardsList) ? boardsList : [];
-    state.columns = Array.isArray(boardData.columns) && boardData.columns.length
-      ? boardData.columns
-      : getDemoBoard(state.boardId).columns;
-    state.members = Array.isArray(boardData.members) && boardData.members.length
-      ? boardData.members
-      : getDemoBoard(state.boardId).members;
-  } catch {
-    const demo = getDemoBoard(state.boardId);
-    state.board = demo;
-    state.columns = demo.columns;
-    state.members = demo.members || [SEED_USERS[0]];
-  }
+    state.columns = Array.isArray(boardData.columns) ? boardData.columns : [];
+    state.members = Array.isArray(boardData.members) ? boardData.members : [];
 
-  renderSidebar();
-  renderBoard();
-  setupEvents();
+    renderSidebar(me);
+    renderBoard();
+    setupEvents();
+  } catch (err) {
+    const titleEl = document.getElementById('board-title');
+    const descEl = document.getElementById('board-description');
+    if (titleEl) titleEl.textContent = 'No se pudo cargar el tablero';
+    if (descEl) descEl.textContent = err.message;
+  }
 }
 
 function setupEvents() {
   document.getElementById('toggle-sidebar-btn')?.addEventListener('click', () => {
-    const sidebar = document.getElementById('board-sidebar');
-    sidebar?.classList.toggle('is-collapsed');
+    document.getElementById('board-sidebar')?.classList.toggle('is-collapsed');
   });
 
   document.getElementById('logout-btn')?.addEventListener('click', () => {
     localStorage.removeItem('kanban.token');
     localStorage.removeItem('token');
+    localStorage.removeItem('kanban.user');
     window.location.href = '/frontend/login.html';
   });
 
@@ -403,50 +310,42 @@ function setupEvents() {
     const errorBox = document.getElementById('invite-error-msg');
     if (errorBox) errorBox.hidden = true;
 
-    if (!raw) {
-      showInviteError('Ingresa un ID numérico o correo válido.');
-      return;
-    }
-
-    const matchedUser = SEED_USERS.find(
-      (u) => String(u.id) === raw || u.email.toLowerCase() === raw.toLowerCase()
-    );
-
-    if (!matchedUser) {
-      showInviteError('No se encontró este usuario o no existe.');
-      return;
-    }
-
-    if (state.members.some((m) => Number(m.id) === matchedUser.id)) {
-      showInviteError('Este usuario ya está agregado en el proyecto.');
+    const userId = Number(raw);
+    if (!raw || !Number.isInteger(userId) || userId <= 0) {
+      showInviteError('Ingresa el ID numérico del usuario (ej. 2).');
       return;
     }
 
     try {
       await apiFetch(`/boards/${state.boardId}/members`, {
         method: 'POST',
-        body: JSON.stringify({ user_id: matchedUser.id })
+        body: JSON.stringify({ user_id: userId })
       });
+      await reloadBoardData();
+      renderBoardMembers();
+      resetInviteModalState();
     } catch (err) {
-      if (err.status && err.status !== 404) {
-        showInviteError(err.message);
-        return;
+      if (err.status === 404) {
+        showInviteError('No se encontró este usuario o el endpoint aún no está disponible.');
+      } else if (err.status === 409) {
+        showInviteError('Este usuario ya está agregado en el proyecto.');
+      } else {
+        showInviteError(err.message || 'No se pudo agregar al colaborador.');
       }
     }
-
-    state.members.push(matchedUser);
-    persistDemoBoard();
-    renderBoardMembers();
-    resetInviteModalState();
   });
 
-  document.getElementById('board-members-list')?.addEventListener('click', (e) => {
+  document.getElementById('board-members-list')?.addEventListener('click', async (e) => {
     const btn = e.target.closest('[data-remove-member]');
     if (!btn) return;
     const memberId = Number(btn.dataset.removeMember);
-    state.members = state.members.filter((m) => Number(m.id) !== memberId);
-    persistDemoBoard();
-    renderBoardMembers();
+    try {
+      await apiFetch(`/boards/${state.boardId}/members/${memberId}`, { method: 'DELETE' });
+      await reloadBoardData();
+      renderBoardMembers();
+    } catch (err) {
+      showInviteError(err.message || 'No se pudo quitar al integrante.');
+    }
   });
 
   // Columnas: Crear / Editar
@@ -469,24 +368,23 @@ function setupEvents() {
     const wipLimit = Math.max(0, Number(document.getElementById('column-wip-input').value) || 0);
     if (!name) return;
 
-    if (colId) {
-      const col = state.columns.find((c) => Number(c.id) === Number(colId));
-      if (col) {
-        col.name = name;
-        col.wip_limit = wipLimit;
+    try {
+      if (colId) {
+        await apiFetch(`/columns/${colId}`, {
+          method: 'PUT',
+          body: JSON.stringify({ name, wip_limit: wipLimit })
+        });
+      } else {
+        await apiFetch(`/boards/${state.boardId}/columns`, {
+          method: 'POST',
+          body: JSON.stringify({ name, wip_limit: wipLimit })
+        });
       }
-    } else {
-      state.columns.push({
-        id: Date.now(),
-        name,
-        wip_limit: wipLimit,
-        cards: []
-      });
+      await reloadBoardData();
+      document.getElementById('column-dialog')?.close();
+    } catch (err) {
+      showWipToast(err.message || 'No se pudo guardar la columna.');
     }
-
-    persistDemoBoard();
-    renderBoard();
-    document.getElementById('column-dialog')?.close();
   });
 
   // Tarjetas: Crear / Editar / Mover / Eliminar
@@ -508,7 +406,7 @@ function setupEvents() {
     document.getElementById('card-dialog')?.close();
   });
 
-  document.getElementById('card-form')?.addEventListener('submit', (e) => {
+  document.getElementById('card-form')?.addEventListener('submit', async (e) => {
     e.preventDefault();
     const cardId = document.getElementById('card-id-input').value;
     const columnId = Number(document.getElementById('card-column-id-input').value);
@@ -517,40 +415,34 @@ function setupEvents() {
     const priority = cardPriorityInput.value;
     const color = cardColorInput.value;
 
-    const col = state.columns.find((c) => Number(c.id) === columnId);
-    if (!col || !title) return;
+    if (!title) return;
 
-    if (cardId) {
-      const card = (col.cards || []).find((c) => Number(c.id) === Number(cardId));
-      if (card) {
-        Object.assign(card, { title, description, priority, color });
+    try {
+      if (cardId) {
+        await apiFetch(`/cards/${cardId}`, {
+          method: 'PUT',
+          body: JSON.stringify({ title, description, priority, color })
+        });
+      } else {
+        await apiFetch(`/columns/${columnId}/cards`, {
+          method: 'POST',
+          body: JSON.stringify({ title, description, priority, color })
+        });
       }
-    } else {
-      const limit = Number(col.wip_limit) || 0;
-      if (limit > 0 && (col.cards || []).length >= limit) {
-        showWipToast(`La columna "${col.name}" ya alcanzó su límite WIP (${col.cards.length}/${limit}).`);
-        return;
+      await reloadBoardData();
+      document.getElementById('card-dialog')?.close();
+    } catch (err) {
+      if (err.status === 409) {
+        showWipToast(err.message || 'La columna alcanzó su límite WIP.');
+      } else {
+        showWipToast(err.message || 'No se pudo guardar la tarjeta.');
       }
-      col.cards = col.cards || [];
-      col.cards.push({
-        id: Date.now(),
-        column_id: columnId,
-        title,
-        description,
-        priority,
-        color
-      });
     }
-
-    persistDemoBoard();
-    renderBoard();
-    document.getElementById('card-dialog')?.close();
   });
 
-  // Delegación de eventos en el tablero
   const columnsContainer = document.getElementById('columns-container');
 
-  columnsContainer?.addEventListener('click', (e) => {
+  columnsContainer?.addEventListener('click', async (e) => {
     const btn = e.target.closest('[data-action]');
     if (!btn) return;
 
@@ -597,16 +489,17 @@ function setupEvents() {
     }
 
     if (action === 'delete-card') {
-      const col = state.columns.find((c) => Number(c.id) === colId);
-      if (!col) return;
-      col.cards = (col.cards || []).filter((c) => Number(c.id) !== cardId);
-      persistDemoBoard();
-      renderBoard();
+      try {
+        await apiFetch(`/cards/${cardId}`, { method: 'DELETE' });
+        await reloadBoardData();
+      } catch (err) {
+        showWipToast(err.message || 'No se pudo eliminar la tarjeta.');
+      }
     }
 
     if (action === 'move-left' || action === 'move-right') {
       const targetColId = Number(btn.dataset.targetCol);
-      if (targetColId) moveCardToColumn(cardId, targetColId);
+      if (targetColId) await moveCardToColumn(cardId, targetColId);
     }
   });
 
@@ -620,12 +513,13 @@ function setupEvents() {
     if (e.target.closest('[data-drop-column]')) e.preventDefault();
   });
 
-  columnsContainer?.addEventListener('drop', (e) => {
+  columnsContainer?.addEventListener('drop', async (e) => {
     const dropZone = e.target.closest('[data-drop-column]');
     if (!dropZone || !state.draggedCardId) return;
     e.preventDefault();
-    moveCardToColumn(state.draggedCardId, Number(dropZone.dataset.dropColumn));
+    const cardId = state.draggedCardId;
     state.draggedCardId = null;
+    await moveCardToColumn(cardId, Number(dropZone.dataset.dropColumn));
   });
 }
 
