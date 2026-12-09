@@ -246,3 +246,36 @@
   text-align: center;
   overflow-wrap: anywhere;
 }
+/* Animación de entrada de los modales: pop con rebote */
+@keyframes modal-pop {
+  0%   { opacity: 0; transform: scale(0.8); }
+  60%  { opacity: 1; transform: scale(1.05); }
+  80%  { transform: scale(0.98); }
+  100% { opacity: 1; transform: scale(1); }
+}
+@keyframes modal-backdrop-in {
+  from { opacity: 0; }
+  to   { opacity: 1; }
+}
+.page-dashboard .modal[open] { animation: modal-pop 0.25s ease-out; }
+.page-dashboard .modal[open]::backdrop { animation: modal-backdrop-in 0.2s ease-out; }
+#board-dialog {
+  min-height: 545px;
+  padding-inline: 52px;
+}
+#board-dialog .field-input { box-sizing: border-box; }
+#board-dialog #board-name { height: 49px; min-height: 0; }
+#board-dialog #board-description { height: 124px; min-height: 0; resize: none; }
+#board-dialog .modal-actions .button { border-radius: 20px; }
+.modal-small {
+  width: min(calc(100% - 32px), 420px);
+  padding: 32px 40px;
+}
+.modal-small .modal-title { margin-bottom: 20px; }
+.modal-small .modal-body { gap: 20px; }
+.modal-text {
+  font-size: 18px;
+  line-height: 1.4;
+  text-align: center;
+  overflow-wrap: anywhere;
+}

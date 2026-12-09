@@ -289,7 +289,7 @@ for (const dialog of [boardDialog, deleteDialog]) {
 // ---------- Sesión ----------
 logoutButton.addEventListener('click', () => {
   clearSession();
-  location.replace(PAGES.register);
+  location.replace(PAGES.login);
 });
 
 if (!getToken()) {
