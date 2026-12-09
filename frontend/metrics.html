@@ -2,22 +2,107 @@
 <html lang="es">
 
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Métricas del proyecot</title>
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600;700&display=swap"
-        rel="stylesheet">
-    <link rel="stylesheet" href="/frontend/css/base.css">
-    <link rel="stylesheet" href="/frontend/css/layout.css">
-    <link rel="stylesheet" href="/frontend/css/components.css">
-    <link rel="stylesheet" href="/frontend/css/pages/metrics.css">
-    <script src="/frontend/js/metrics.js" defer></script>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Métricas del proyecto - Kanban Boards</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/frontend/css/base.css">
+  <link rel="stylesheet" href="/frontend/css/layout.css">
+  <link rel="stylesheet" href="/frontend/css/components.css">
+  <link rel="stylesheet" href="/frontend/css/pages/metrics.css">
+  <script type="module" src="/frontend/js/metrics.js"></script>
 </head>
 
-<body>
+<body class="metrics-page">
+  <!-- Barra superior igual al boceto con botón aqua para regresar a board.html -->
+  <header class="metrics-topbar">
+    <a id="back-to-board-btn" href="/frontend/board.html?id=1" class="metrics-back-btn" title="Regresar al tablero">
+      <img src="/frontend/assets/icons/arrow-icon.svg" alt="Regresar al tablero">
+    </a>
+    <h1 id="metrics-board-title" class="metrics-topbar__title">Métricas de Título del proyecto</h1>
+    <button id="refresh-metrics-btn" type="button" class="metrics-refresh-btn" title="Actualizar métricas">
+      Actualizar
+    </button>
+  </header>
 
+  <main class="metrics-container">
+    <!-- Banner de estado / carga / error -->
+    <p id="metrics-status-banner" class="metrics-status hidden" role="status"></p>
+
+    <!-- Resumen superior obligatorio (MUST): Total tarjetas, WIP en límite, Cycle Time y Total por estado -->
+    <section class="metrics-summary-bar" aria-label="Resumen general del tablero">
+      <article class="summary-pill-card">
+        <span class="summary-pill-card__label">Total de tarjetas</span>
+        <strong id="summary-total-cards" class="summary-pill-card__value">0</strong>
+      </article>
+
+      <article class="summary-pill-card">
+        <span class="summary-pill-card__label">WIP actual vs. límite</span>
+        <strong id="summary-wip-ratio" class="summary-pill-card__value">0 / 0</strong>
+      </article>
+
+      <article class="summary-pill-card">
+        <span class="summary-pill-card__label">Cycle Time (En progreso → Hecho)</span>
+        <strong id="summary-cycle-time" class="summary-pill-card__value">--</strong>
+      </article>
+
+      <article class="summary-pill-card">
+        <span class="summary-pill-card__label">Completadas (Hecho)</span>
+        <strong id="summary-done-cards" class="summary-pill-card__value">0</strong>
+      </article>
+    </section>
+
+    <!-- Layout principal de 2 columnas como en tu boceto -->
+    <div class="metrics-main-grid">
+      <!-- Columna izquierda: Tarjetas por columna (en degradado cálido de Figma) con conteo y WIP -->
+      <section aria-labelledby="columns-section-heading">
+        <h2 id="columns-section-heading" class="sr-only">Tarjetas por columna y estado WIP</h2>
+        <div id="columns-cards-grid" class="column-metric-grid"></div>
+      </section>
+
+      <!-- Columna derecha: Diagrama de Flujo Acumulativo (CFD) y Tasas por prioridad -->
+      <section class="metrics-panels-stack" aria-label="Gráficas de flujo y prioridad">
+        <!-- Panel 1: Diagrama de Flujo Acumulativo (COULD) -->
+        <article class="analytics-card">
+          <h2 class="analytics-card__title">Diagrama de Flujo Acumulativo</h2>
+          <div class="analytics-card__body">
+            <div class="analytics-card__info">
+              <p id="cfd-highlight-text">
+                Distribución acumulada de tarjetas activas frente a tarjetas finalizadas en el tablero.
+              </p>
+              <ul id="cfd-legend-list" class="analytics-legend"></ul>
+            </div>
+            <div class="analytics-card__visual">
+              <svg id="cfd-svg-chart" viewBox="0 0 260 150" class="cfd-chart" role="img" aria-label="Diagrama de flujo acumulativo"></svg>
+            </div>
+          </div>
+        </article>
+
+        <!-- Panel 2: Tasas por prioridad -->
+        <article class="analytics-card">
+          <h2 class="analytics-card__title">Tasas por prioridad</h2>
+          <div class="analytics-card__body">
+            <div class="analytics-card__info">
+              <p id="priority-highlight-text">
+                Proporción de tarjetas según su nivel de urgencia (Alta, Media, Baja).
+              </p>
+              <ul id="priority-legend-list" class="analytics-legend"></ul>
+            </div>
+            <div class="analytics-card__visual">
+              <div id="priority-pie-chart" class="priority-pie" role="img" aria-label="Gráfica de tasas por prioridad"></div>
+            </div>
+          </div>
+        </article>
+      </section>
+    </div>
+  </main>
+
+  <!-- Acceso rápido inferior derecho (usa .floating-action de layout.css) -->
+  <a id="bottom-board-btn" href="/frontend/board.html?id=1" class="floating-action board-shortcut-fab" title="Volver al tablero Kanban">
+    <img src="/frontend/assets/icons/board-icon.svg" alt="Tablero Kanban">
+  </a>
 </body>
 
 </html>
