@@ -1,526 +1,866 @@
-const API_BASE = 'http://localhost:8080';
+// =========================================================
+// board.js — Vista principal del tablero Kanban (board.html)
+// Se abre como board.html?id=<id del tablero>.
+// =========================================================
+import { PAGES, LIMITS, HEX_COLOR, DEFAULT_CARD_COLOR } from './config.js';
+import { isLoggedIn, getUser } from './session.js';
+import {
+  ApiError,
+  getBoard,
+  listBoards,
+  createColumn,
+  updateColumn,
+  createCard,
+  updateCard,
+  deleteCard,
+  moveCard,
+  assignCard,
+  unassignCard,
+  addBoardMember,
+  searchUsers,
+} from './api.js';
 
-const PRIORITY_COLORS = {
-  alta: '#fca5a5',
-  media: '#fde047',
-  baja: '#86efac'
-};
+// ---------- Constantes ----------
+const ICONS = Object.freeze({
+  plus: 'assets/icons/plus-icon.svg',
+  profile: 'assets/icons/profile-icon.svg',
+  edit: 'assets/icons/edit-icon.svg',
+});
 
+// Columnas que se crean cuando el tablero llega vacío
+const DEFAULT_COLUMNS = Object.freeze([
+  { name: 'Por hacer', wip_limit: null },
+  { name: 'En progreso', wip_limit: 5 },
+  { name: 'Hecho', wip_limit: null },
+]);
+
+const TOAST_MS = 5000;
+
+const ARROW_ICON = `
+  <svg viewBox="0 0 54 54" fill="none" stroke="currentColor" stroke-width="4"
+       stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+    <circle cx="27" cy="27" r="25"/><path d="M17 27h20M28 18l9 9-9 9"/>
+  </svg>`;
+
+// ---------- Estado ----------
 const state = {
-  boardId: Number(new URLSearchParams(window.location.search).get('id')) || 1,
-  board: null,
-  boards: [],
-  columns: [],
-  members: [],
-  draggedCardId: null
+  boardId: null,
+  columns: [],      // [{ ...column, cards: [...] }] ordenadas por position
+  members: [],      // [{ id, name, email }]
+  otherBoards: [],
+  sidebarOpen: false,
+  draggingCardId: null,
+  cardModal: null,  // { mode, columnId, cardId, initialAssignee, initialColumnId }
 };
 
-function getToken() {
-  return localStorage.getItem('kanban.token') || localStorage.getItem('token');
+// ---------- Referencias al DOM ----------
+const $ = (id) => document.getElementById(id);
+const dom = {
+  title: $('board-title'),
+  description: $('board-description'),
+  workspace: $('workspace'),
+  sidebar: $('sidebar'),
+  userName: $('sidebar-user-name'),
+  otherBoardsToggle: $('other-boards-toggle'),
+  otherBoards: $('other-boards'),
+  addMemberButton: $('add-member-button'),
+  columns: $('columns'),
+  state: $('board-state'),
+  metricsLink: $('metrics-link'),
+  toasts: $('toast-region'),
+
+  columnModal: $('column-modal'),
+  columnForm: $('column-form'),
+  columnName: $('column-name'),
+  columnNameError: $('column-name-error'),
+  columnWip: $('column-wip'),
+  columnWipError: $('column-wip-error'),
+  columnPositions: $('column-position-options'),
+  columnStatus: $('column-status'),
+
+  cardModal: $('card-modal'),
+  cardForm: $('card-form'),
+  cardModalTitle: $('card-modal-title'),
+  cardTitle: $('card-title'),
+  cardTitleError: $('card-title-error'),
+  cardPriority: $('card-priority'),
+  cardAssignee: $('card-assignee'),
+  cardColumnField: $('card-column-field'),
+  cardColumn: $('card-column'),
+  cardColor: $('card-color'),
+  cardDescription: $('card-description'),
+  cardStatus: $('card-status'),
+  cardDelete: $('card-delete'),
+
+  memberModal: $('member-modal'),
+  memberForm: $('member-form'),
+  memberQuery: $('member-query'),
+  memberStatus: $('member-status'),
+  memberList: $('member-list'),
+
+  confirmModal: $('confirm-modal'),
+  confirmText: $('confirm-text'),
+};
+
+// ---------- Utilidades ----------
+
+/** Crea un elemento sin usar innerHTML (el texto del usuario nunca se interpreta como HTML). */
+function el(tag, props = {}, ...children) {
+  const node = document.createElement(tag);
+  for (const [key, value] of Object.entries(props)) {
+    if (value === undefined || value === null || value === false) continue;
+    if (key === 'class') node.className = value;
+    else if (key === 'dataset') Object.assign(node.dataset, value);
+    else node.setAttribute(key, value === true ? '' : String(value));
+  }
+  for (const child of children.flat(Infinity)) {
+    if (child === undefined || child === null || child === false) continue;
+    node.append(child);
+  }
+  return node;
 }
 
-function getSavedUser() {
+/** Convierte un SVG fijo (escrito aquí, nunca del usuario) en un elemento. */
+function svgIcon(markup) {
+  const template = document.createElement('template');
+  template.innerHTML = markup.trim();
+  return template.content.firstElementChild;
+}
+
+const sortByPosition = (items) => [...items].sort((a, b) => a.position - b.position || a.id - b.id);
+const memberById = (id) => state.members.find((member) => member.id === id);
+const columnById = (id) => state.columns.find((column) => column.id === id);
+
+function findCard(cardId) {
+  for (const column of state.columns) {
+    const card = column.cards.find((item) => item.id === cardId);
+    if (card) return { card, column };
+  }
+  return null;
+}
+
+/** true si el texto sobre ese color debe ser blanco. */
+function isDarkColor(hex) {
+  const match = /^#?([0-9a-f]{6})$/i.exec(hex ?? '');
+  if (!match) return false;
+  const value = parseInt(match[1], 16);
+  const r = value >> 16;
+  const g = (value >> 8) & 255;
+  const b = value & 255;
+  return (r * 299 + g * 587 + b * 114) / 1000 < 140;
+}
+
+function paintNote(node, hex) {
+  node.style.setProperty('--note-color', hex);
+  node.style.setProperty('--note-text', isDarkColor(hex) ? '#FFFFFF' : '#000000');
+}
+
+function wipMessage(column) {
+  if (!column) return 'La columna alcanzó su límite WIP.';
+  return `La columna «${column.name}» alcanzó su límite WIP (${column.wip_limit}). Termina o mueve alguna tarjeta antes de agregar otra.`;
+}
+
+/** Traduce un error de la API a un mensaje para el usuario. */
+function errorMessage(err, { conflict, notFound } = {}) {
+  if (!(err instanceof ApiError)) return 'Ocurrió un error inesperado.';
+  switch (err.status) {
+    case 0:
+      return 'No se pudo conectar con el servidor. Revisa tu conexión e inténtalo de nuevo.';
+    case 400:
+      return `Datos no válidos: ${err.message}`;
+    case 404:
+      return notFound ?? 'El elemento ya no existe. Se actualizó el tablero.';
+    case 409:
+      return conflict ?? 'La operación entra en conflicto con el estado actual del tablero.';
+    default:
+      return err.status >= 500 ? 'Error del servidor. Inténtalo más tarde.' : err.message;
+  }
+}
+
+function toast(message, type = 'error') {
+  const node = el('div', { class: `toast toast-${type}`, role: type === 'error' ? 'alert' : 'status' }, message);
+  dom.toasts.append(node);
+  setTimeout(() => node.remove(), TOAST_MS);
+}
+
+function setStatus(node, message, type = 'error') {
+  node.textContent = message;
+  if (message) node.dataset.type = type;
+  else delete node.dataset.type;
+}
+
+function setFieldError(input, errorNode, message) {
+  errorNode.textContent = message;
+  if (message) input.setAttribute('aria-invalid', 'true');
+  else input.removeAttribute('aria-invalid');
+}
+
+function setBusy(form, busy) {
+  form.setAttribute('aria-busy', String(busy));
+  form.querySelectorAll('button').forEach((button) => { button.disabled = busy; });
+}
+
+function showState(message, { retry = false, dashboard = false } = {}) {
+  dom.state.replaceChildren(
+    el('p', {}, message),
+    (retry || dashboard) && el(
+      'div',
+      { class: 'board-state-actions' },
+      retry && el('button', { type: 'button', class: 'button button-primary', dataset: { action: 'retry' } }, 'Reintentar'),
+      dashboard && el('a', { class: 'button button-secondary', href: PAGES.dashboard }, 'Volver a mis tableros'),
+    ),
+  );
+  dom.state.hidden = false;
+}
+
+function hideState() {
+  dom.state.hidden = true;
+  dom.state.replaceChildren();
+}
+
+/** Pregunta de confirmación (devuelve una promesa con true/false). */
+function confirmAction(message) {
+  return new Promise((resolve) => {
+    dom.confirmText.textContent = message;
+    dom.confirmModal.returnValue = '';
+    dom.confirmModal.addEventListener('close', () => resolve(dom.confirmModal.returnValue === 'ok'), { once: true });
+    dom.confirmModal.showModal();
+  });
+}
+
+// ---------- Carga del tablero ----------
+async function loadBoard() {
+  showState('Cargando tablero…');
   try {
-    const raw = localStorage.getItem('kanban.user') || localStorage.getItem('kanban_user');
-    return raw ? JSON.parse(raw) : null;
+    let board = await getBoard(state.boardId);
+    if (!board.columns?.length) {
+      // Tablero nuevo: se crean las 3 columnas por defecto
+      for (const [position, column] of DEFAULT_COLUMNS.entries()) {
+        await createColumn(state.boardId, { ...column, position });
+      }
+      board = await getBoard(state.boardId);
+    }
+    applyBoard(board);
+    hideState();
+  } catch (err) {
+    if (err.status === 401) return; // api.js ya redirige al login
+    showState(
+      errorMessage(err, { notFound: 'El tablero no existe o no formas parte de él.' }),
+      { retry: err.status !== 404, dashboard: true },
+    );
+  }
+}
+
+async function reloadBoard() {
+  applyBoard(await getBoard(state.boardId));
+}
+
+function applyBoard(board) {
+  state.members = board.members ?? [];
+  state.columns = sortByPosition(board.columns ?? []).map((column) => ({
+    ...column,
+    cards: sortByPosition(column.cards ?? []),
+  }));
+
+  dom.title.textContent = board.name;
+  dom.title.title = board.name;
+  dom.description.textContent = board.description ?? '';
+  dom.description.title = board.description ?? '';
+  document.title = `${board.name} · Kanban boards`;
+
+  renderColumns();
+  renderMembers();
+}
+
+async function loadOtherBoards() {
+  try {
+    const boards = await listBoards();
+    state.otherBoards = boards.filter((board) => board.id !== state.boardId);
   } catch {
-    return null;
+    state.otherBoards = [];
+  }
+  renderOtherBoards();
+}
+
+// ---------- Render: columnas y tarjetas ----------
+function renderColumns() {
+  // Se conserva el scroll vertical de cada columna al volver a dibujar
+  const scrolls = new Map(
+    [...dom.columns.querySelectorAll('.column-body')].map((node) => [node.dataset.columnId, node.scrollTop]),
+  );
+
+  const fragment = document.createDocumentFragment();
+  state.columns.forEach((column, index) => fragment.append(buildColumn(column, index)));
+  fragment.append(buildAddColumnTile());
+  dom.columns.replaceChildren(fragment);
+
+  dom.columns.querySelectorAll('.column-body').forEach((node) => {
+    node.scrollTop = scrolls.get(node.dataset.columnId) ?? 0;
+  });
+}
+
+function buildSidebarToggle() {
+  const label = state.sidebarOpen ? 'Cerrar panel de perfil' : 'Abrir panel de perfil';
+  const button = el('button', {
+    type: 'button',
+    class: 'icon-button',
+    dataset: { action: 'toggle-sidebar' },
+    'aria-controls': 'sidebar',
+    'aria-expanded': String(state.sidebarOpen),
+    'aria-label': label,
+  });
+  button.append(svgIcon(ARROW_ICON));
+  return el('div', { class: 'icon-tile' }, button);
+}
+
+function buildColumn(column, index) {
+  const count = column.cards.length;
+  const limited = column.wip_limit !== null && column.wip_limit !== undefined;
+  const full = limited && count >= column.wip_limit;
+
+  const title = el(
+    'h2',
+    { class: 'column-title', title: limited ? `${column.name} — WIP ${count} de ${column.wip_limit}` : column.name },
+    column.name,
+    limited && el('span', { class: `column-wip${full ? ' is-full' : ''}` }, ` ${count}/${column.wip_limit}`),
+  );
+
+  const cards = el('div', { class: 'column-cards' }, column.cards.map(buildCard));
+  cards.append(
+    el(
+      'div',
+      { class: 'column-add-card' },
+      el(
+        'button',
+        {
+          type: 'button',
+          class: 'icon-button',
+          dataset: { action: 'add-card', columnId: column.id },
+          'aria-label': `Agregar tarjeta en ${column.name}`,
+        },
+        el('img', { src: ICONS.plus, alt: '' }),
+      ),
+    ),
+  );
+
+  return el(
+    'section',
+    { class: 'board-column', dataset: { columnId: column.id }, 'aria-label': column.name },
+    el('header', { class: 'column-header' }, index === 0 && buildSidebarToggle(), title),
+    el('div', { class: 'column-body', dataset: { columnId: column.id } }, cards),
+  );
+}
+
+function buildAddColumnTile() {
+  return el(
+    'div',
+    { class: 'board-add-column' },
+    el(
+      'div',
+      { class: 'column-header' },
+      el(
+        'button',
+        { type: 'button', class: 'icon-button', dataset: { action: 'add-column' }, 'aria-label': 'Crear columna' },
+        el('img', { src: ICONS.plus, alt: '' }),
+      ),
+    ),
+  );
+}
+
+function buildCard(card) {
+  const assignees = (card.assignees ?? []).map(memberById).filter(Boolean);
+  const color = card.color_hex || DEFAULT_CARD_COLOR;
+
+  const assignee = el(
+    'div',
+    { class: 'note-card-assignee' },
+    el('span', {}, 'Asignado a'),
+    assignees.length
+      ? assignees.map((member) => [
+        el('img', { class: 'note-card-avatar', src: ICONS.profile, alt: '' }),
+        el('span', { class: 'note-card-assignee-name' }, member.name),
+      ])
+      : el('span', { class: 'note-card-assignee-name' }, '—'),
+  );
+
+  const node = el(
+    'article',
+    {
+      class: 'note-card',
+      draggable: 'true',
+      dataset: { cardId: card.id, dark: isDarkColor(color) },
+      title: card.priority ? `Prioridad ${card.priority}` : null,
+    },
+    el(
+      'button',
+      {
+        type: 'button',
+        class: 'note-card-edit',
+        dataset: { action: 'edit-card', cardId: card.id },
+        'aria-label': `Editar tarjeta ${card.title}`,
+      },
+      el('img', { src: ICONS.edit, alt: '' }),
+    ),
+    el('div', { class: 'note-card-title' }, card.title),
+    assignee,
+    card.description && el('div', { class: 'note-card-description' }, card.description),
+  );
+  paintNote(node, color);
+  return node;
+}
+
+// ---------- Panel lateral ----------
+function setSidebar(open) {
+  state.sidebarOpen = open;
+  dom.workspace.classList.toggle('is-sidebar-open', open);
+  dom.sidebar.inert = !open;
+  const toggle = dom.columns.querySelector('[data-action="toggle-sidebar"]');
+  if (toggle) {
+    toggle.setAttribute('aria-expanded', String(open));
+    toggle.setAttribute('aria-label', open ? 'Cerrar panel de perfil' : 'Abrir panel de perfil');
   }
 }
 
-async function apiFetch(path, options = {}) {
-  const token = getToken();
-  const headers = {
-    'Content-Type': 'application/json',
-    ...(options.headers || {})
+function renderOtherBoards() {
+  if (!state.otherBoards.length) {
+    dom.otherBoards.replaceChildren(el('li', { class: 'sidebar-empty' }, 'No participas en otros tableros'));
+    return;
+  }
+  dom.otherBoards.replaceChildren(
+    ...state.otherBoards.map((board) => el(
+      'li',
+      {},
+      el('a', { class: 'sidebar-link', href: `${PAGES.board}?id=${board.id}`, title: board.name }, board.name),
+    )),
+  );
+}
+
+function renderMembers() {
+  dom.memberList.replaceChildren(
+    ...state.members.map((member) => el('li', { class: 'member-item', title: member.email ?? null }, member.name)),
+  );
+}
+
+// ---------- Modal: crear columna ----------
+function openColumnModal() {
+  dom.columnForm.reset();
+  setFieldError(dom.columnName, dom.columnNameError, '');
+  setFieldError(dom.columnWip, dom.columnWipError, '');
+  setStatus(dom.columnStatus, '');
+
+  const option = (value, text, checked = false) => el(
+    'label',
+    { class: 'radio-option' },
+    el('input', { type: 'radio', name: 'column-position', value, checked }),
+    el('span', {}, text),
+  );
+  dom.columnPositions.replaceChildren(
+    option('end', 'Al final (por defecto)', true),
+    ...state.columns.map((column, index) => option(index, `Antes de “${column.name}”`)),
+  );
+
+  dom.columnModal.showModal();
+  dom.columnName.focus();
+}
+
+async function onColumnSubmit(event) {
+  event.preventDefault();
+  setStatus(dom.columnStatus, '');
+
+  const name = dom.columnName.value.trim();
+  let nameError = '';
+  if (!name) nameError = 'El nombre de la columna es obligatorio.';
+  else if (name.length > LIMITS.columnName) nameError = `Máximo ${LIMITS.columnName} caracteres.`;
+  setFieldError(dom.columnName, dom.columnNameError, nameError);
+
+  // Vacío o 0 = sin límite (la API usa null)
+  let wipLimit = null;
+  let wipError = '';
+  const rawWip = dom.columnWip.value.trim();
+  if (rawWip !== '') {
+    const number = Number(rawWip);
+    if (!Number.isInteger(number) || number < 0) wipError = 'Escribe un número entero (0 = sin límite).';
+    else if (number >= LIMITS.wipLimitMin) wipLimit = number;
+  }
+  setFieldError(dom.columnWip, dom.columnWipError, wipError);
+  if (nameError || wipError) return;
+
+  const chosen = dom.columnForm.elements['column-position'].value;
+  const insertAt = chosen === 'end' ? state.columns.length : Number(chosen);
+
+  setBusy(dom.columnForm, true);
+  try {
+    const created = await createColumn(state.boardId, { name, position: insertAt, wip_limit: wipLimit });
+    await placeNewColumn(created, insertAt);
+    await reloadBoard();
+    dom.columnModal.close();
+  } catch (err) {
+    setStatus(dom.columnStatus, errorMessage(err));
+    reloadBoard().catch(() => {});
+  } finally {
+    setBusy(dom.columnForm, false);
+  }
+}
+
+/**
+ * Deja las posiciones de las columnas como 0..n-1 con la nueva en el lugar elegido.
+ * Funciona igual si el servidor recorre las demás columnas por su cuenta o no.
+ */
+async function placeNewColumn(created, insertAt) {
+  const oldCount = state.columns.length;
+  if (created.position === insertAt && insertAt >= oldCount) return; // quedó al final, nada que ajustar
+
+  const fresh = await getBoard(state.boardId);
+  const byId = new Map((fresh.columns ?? []).map((column) => [column.id, column]));
+
+  const orderedIds = state.columns.map((column) => column.id);
+  orderedIds.splice(Math.min(insertAt, orderedIds.length), 0, created.id);
+  // Columnas que otro usuario agregó mientras tanto: al final
+  for (const id of byId.keys()) if (!orderedIds.includes(id)) orderedIds.push(id);
+
+  let index = 0;
+  for (const id of orderedIds) {
+    const column = byId.get(id);
+    if (!column) continue; // la borraron en otro lado
+    if (column.position !== index) {
+      await updateColumn(column.id, {
+        name: column.name,
+        position: index,
+        wip_limit: column.wip_limit ?? null,
+        color_hex: column.color_hex ?? null,
+      });
+    }
+    index += 1;
+  }
+}
+
+// ---------- Modal: tarjeta (crear / editar) ----------
+function openCardModal({ columnId, card = null }) {
+  const editing = card !== null;
+  const initialAssignee = card?.assignees?.[0] ?? null;
+  state.cardModal = {
+    mode: editing ? 'edit' : 'create',
+    columnId,
+    cardId: card?.id ?? null,
+    initialAssignee,
+    initialColumnId: columnId,
   };
-  if (token) {
-    headers.Authorization = `Bearer ${token}`;
+
+  dom.cardForm.reset();
+  setFieldError(dom.cardTitle, dom.cardTitleError, '');
+  setStatus(dom.cardStatus, '');
+  dom.cardModalTitle.textContent = editing ? 'Editar tarjeta' : 'Nueva tarjeta';
+
+  dom.cardTitle.value = card?.title ?? '';
+  dom.cardDescription.value = card?.description ?? '';
+  dom.cardPriority.value = card?.priority ?? '';
+
+  dom.cardAssignee.replaceChildren(
+    el('option', { value: '' }, 'Sin asignar'),
+    ...state.members.map((member) => el('option', { value: member.id }, member.name)),
+  );
+  dom.cardAssignee.value = initialAssignee ? String(initialAssignee) : '';
+
+  // Solo al editar: permite cambiar de columna sin arrastrar (teclado / pantallas táctiles)
+  dom.cardColumnField.hidden = !editing;
+  dom.cardColumn.replaceChildren(...state.columns.map((column) => el('option', { value: column.id }, column.name)));
+  dom.cardColumn.value = String(columnId);
+
+  dom.cardDelete.hidden = !editing;
+
+  const color = (card?.color_hex ?? DEFAULT_CARD_COLOR).toLowerCase();
+  dom.cardColor.value = color;
+  paintNote(dom.cardModal, color);
+
+  dom.cardModal.showModal();
+  dom.cardTitle.focus();
+}
+
+async function onCardSubmit(event) {
+  event.preventDefault();
+  setStatus(dom.cardStatus, '');
+  const modal = state.cardModal;
+
+  const title = dom.cardTitle.value.trim();
+  let titleError = '';
+  if (!title) titleError = 'El título es obligatorio.';
+  else if (title.length > LIMITS.cardTitle) titleError = `Máximo ${LIMITS.cardTitle} caracteres.`;
+  setFieldError(dom.cardTitle, dom.cardTitleError, titleError);
+
+  const color = dom.cardColor.value.toUpperCase();
+  if (!HEX_COLOR.test(color)) {
+    setStatus(dom.cardStatus, 'El color no es válido.');
+    return;
   }
+  if (titleError) return;
 
-  const res = await fetch(`${API_BASE}${path}`, { ...options, headers });
+  const payload = {
+    title,
+    description: dom.cardDescription.value.trim() || null,
+    priority: dom.cardPriority.value || null,
+    color_hex: color,
+  };
+  const wantedAssignee = dom.cardAssignee.value ? Number(dom.cardAssignee.value) : null;
 
-  if (res.status === 401) {
-    localStorage.removeItem('kanban.token');
-    localStorage.removeItem('token');
-    window.location.href = '/frontend/login.html';
-    throw new Error('Sesión expirada o no autorizada');
-  }
-
-  let data = null;
-  const type = res.headers.get('content-type') || '';
-  if (type.includes('application/json')) {
-    data = await res.json();
-  }
-
-  if (!res.ok) {
-    const err = new Error((data && (data.error || data.message)) || `Error HTTP ${res.status}`);
-    err.status = res.status;
-    throw err;
-  }
-
-  return data;
-}
-
-function showWipToast(message) {
-  const toast = document.getElementById('wip-toast');
-  const msgEl = document.getElementById('wip-toast-message');
-  if (!toast || !msgEl) return;
-  msgEl.textContent = message;
-  toast.hidden = false;
-  clearTimeout(toast._timer);
-  toast._timer = setTimeout(() => {
-    toast.hidden = true;
-  }, 4500);
-}
-
-function escapeHtml(str) {
-  return String(str ?? '')
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;');
-}
-
-function renderSidebar(currentUser = null) {
-  const user = currentUser || getSavedUser();
-  const userNameEl = document.getElementById('sidebar-user-name');
-  if (userNameEl) userNameEl.textContent = user?.name || 'Usuario';
-
-  const listEl = document.getElementById('sidebar-projects-list');
-  if (!listEl) return;
-
-  listEl.innerHTML = state.boards
-    .map(
-      (b) => `
-      <li>
-        <a href="/frontend/board.html?id=${b.id}" class="sidebar-project-link ${Number(b.id) === state.boardId ? 'is-active' : ''}">
-          ${escapeHtml(b.name)}
-        </a>
-      </li>`
-    )
-    .join('');
-}
-
-function renderBoard() {
-  const titleEl = document.getElementById('board-title');
-  const descEl = document.getElementById('board-description');
-  const metricsBtn = document.getElementById('metrics-link-btn');
-
-  if (titleEl) titleEl.textContent = state.board?.name || 'Tablero Kanban';
-  if (descEl) descEl.textContent = state.board?.description || '';
-  if (metricsBtn) metricsBtn.href = `/frontend/metrics.html?id=${state.boardId}`;
-
-  const container = document.getElementById('columns-container');
-  if (!container) return;
-
-  container.innerHTML = state.columns
-    .map((col, colIdx) => {
-      const cards = col.cards || [];
-      const hasLimit = Number(col.wip_limit) > 0;
-      const isFull = hasLimit && cards.length >= Number(col.wip_limit);
-      const wipLabel = hasLimit ? `${cards.length}/${col.wip_limit}` : `${cards.length}`;
-
-      const cardsHtml = cards
-        .map((card) => {
-          const bgColor = card.color || PRIORITY_COLORS[card.priority] || PRIORITY_COLORS.media;
-          const prevCol = state.columns[colIdx - 1];
-          const nextCol = state.columns[colIdx + 1];
-
-          return `
-            <article class="kanban-card" draggable="true" data-card-id="${card.id}" data-column-id="${col.id}" style="background-color: ${bgColor};">
-              <div class="kanban-card__top">
-                <h3 class="kanban-card__title">${escapeHtml(card.title)}</h3>
-                <span class="kanban-card__badge">${escapeHtml(card.priority || 'media')}</span>
-              </div>
-              ${card.description ? `<p class="kanban-card__desc">${escapeHtml(card.description)}</p>` : ''}
-              <div class="kanban-card__actions">
-                <div>
-                  <button type="button" class="card-mini-btn" data-action="move-left" data-card-id="${card.id}" data-target-col="${prevCol ? prevCol.id : ''}" ${!prevCol ? 'disabled' : ''} title="Mover a la izquierda">◀</button>
-                  <button type="button" class="card-mini-btn" data-action="move-right" data-card-id="${card.id}" data-target-col="${nextCol ? nextCol.id : ''}" ${!nextCol ? 'disabled' : ''} title="Mover a la derecha">▶</button>
-                </div>
-                <div>
-                  <button type="button" class="card-mini-btn" data-action="edit-card" data-card-id="${card.id}" data-column-id="${col.id}">Editar</button>
-                  <button type="button" class="card-mini-btn" data-action="delete-card" data-card-id="${card.id}" data-column-id="${col.id}">✕</button>
-                </div>
-              </div>
-            </article>
-          `;
-        })
-        .join('');
-
-      return `
-        <section class="kanban-column" data-column-id="${col.id}">
-          <header class="kanban-column__header">
-            <div class="kanban-column__title-wrap">
-              <h2 class="kanban-column__title">${escapeHtml(col.name)}</h2>
-              <span class="kanban-column__wip ${isFull ? 'is-full' : ''}">${wipLabel}</span>
-            </div>
-            <button type="button" class="kanban-column__edit-btn" data-action="edit-column" data-column-id="${col.id}" title="Editar columna">
-              <img src="/frontend/assets/icons/settings-icon.svg" alt="Editar columna" width="16" height="16">
-            </button>
-          </header>
-          <div class="kanban-column__body" data-drop-column="${col.id}">
-            ${cardsHtml}
-            <button type="button" class="add-card-btn" data-action="new-card" data-column-id="${col.id}">+ Nueva tarjeta</button>
-          </div>
-        </section>
-      `;
-    })
-    .join('');
-}
-
-async function reloadBoardData() {
-  const boardData = await apiFetch(`/boards/${state.boardId}`);
-  state.board = boardData;
-  state.columns = Array.isArray(boardData.columns) ? boardData.columns : [];
-  state.members = Array.isArray(boardData.members) ? boardData.members : [];
-  renderBoard();
-}
-
-async function moveCardToColumn(cardId, targetColumnId) {
+  setBusy(dom.cardForm, true);
   try {
-    await apiFetch(`/cards/${cardId}/move`, {
-      method: 'POST',
-      body: JSON.stringify({ to_column_id: Number(targetColumnId) })
-    });
-    await reloadBoardData();
-  } catch (err) {
-    if (err.status === 409) {
-      showWipToast(err.message || 'La columna destino alcanzó su límite WIP.');
+    let cardId = modal.cardId;
+    if (modal.mode === 'create') {
+      const created = await createCard(modal.columnId, payload); // 409 si el WIP está lleno
+      cardId = created.id;
     } else {
-      showWipToast(err.message || 'No se pudo mover la tarjeta.');
-    }
-  }
-}
-
-/* =========================================================
-   Modal Invitar Colaborador (Conectado directo a la API)
-   ========================================================= */
-function resetInviteModalState() {
-  const input = document.getElementById('invite-user-input');
-  const bar = document.querySelector('.invite-bar');
-  const errorBox = document.getElementById('invite-error-msg');
-  if (input) input.value = '';
-  if (bar) bar.classList.remove('has-error');
-  if (errorBox) {
-    errorBox.textContent = '';
-    errorBox.hidden = true;
-  }
-}
-
-function showInviteError(message) {
-  const bar = document.querySelector('.invite-bar');
-  const errorBox = document.getElementById('invite-error-msg');
-  if (bar) bar.classList.add('has-error');
-  if (errorBox) {
-    errorBox.textContent = message;
-    errorBox.hidden = false;
-  }
-}
-
-function renderBoardMembers() {
-  const list = document.getElementById('board-members-list');
-  if (!list) return;
-
-  if (!state.members.length) {
-    list.innerHTML = `<li class="members-box-empty">Aún no hay integrantes agregados en este tablero.</li>`;
-    return;
-  }
-
-  list.innerHTML = state.members
-    .map(
-      (m) => `
-      <li class="member-item">
-        <div class="member-item__info">
-          <span class="member-item__name">${escapeHtml(m.name)} (ID: ${m.id})</span>
-          <span class="member-item__email">${escapeHtml(m.email)}</span>
-        </div>
-        <button type="button" class="member-item__remove" data-remove-member="${m.id}">Quitar</button>
-      </li>`
-    )
-    .join('');
-}
-
-async function init() {
-  if (!getToken()) {
-    window.location.href = '/frontend/login.html';
-    return;
-  }
-
-  try {
-    const [me, boardData, boardsList] = await Promise.all([
-      apiFetch('/auth/me').catch(() => null),
-      apiFetch(`/boards/${state.boardId}`),
-      apiFetch('/boards').catch(() => [])
-    ]);
-
-    if (me) {
-      localStorage.setItem('kanban.user', JSON.stringify(me));
+      await updateCard(cardId, payload);
     }
 
-    state.board = boardData;
-    state.boards = Array.isArray(boardsList) ? boardsList : [];
-    state.columns = Array.isArray(boardData.columns) ? boardData.columns : [];
-    state.members = Array.isArray(boardData.members) ? boardData.members : [];
+    // La asignación solo se toca si el usuario la cambió
+    if (wantedAssignee !== modal.initialAssignee) {
+      if (modal.initialAssignee) await unassignCard(cardId, modal.initialAssignee);
+      if (wantedAssignee) await assignCard(cardId, wantedAssignee);
+    }
 
-    renderSidebar(me);
-    renderBoard();
-    setupEvents();
+    const wantedColumn = Number(dom.cardColumn.value);
+    if (modal.mode === 'edit' && wantedColumn !== modal.initialColumnId) {
+      await moveCard(cardId, wantedColumn); // 409 si el WIP del destino está lleno
+    }
+
+    await reloadBoard();
+    dom.cardModal.close();
   } catch (err) {
-    const titleEl = document.getElementById('board-title');
-    const descEl = document.getElementById('board-description');
-    if (titleEl) titleEl.textContent = 'No se pudo cargar el tablero';
-    if (descEl) descEl.textContent = err.message;
+    const destination = modal.mode === 'create' ? columnById(modal.columnId) : columnById(Number(dom.cardColumn.value));
+    setStatus(dom.cardStatus, errorMessage(err, { conflict: wipMessage(destination) }));
+    reloadBoard().catch(() => {}); // por si algo sí se guardó antes del error
+  } finally {
+    setBusy(dom.cardForm, false);
   }
 }
 
-function setupEvents() {
-  document.getElementById('toggle-sidebar-btn')?.addEventListener('click', () => {
-    document.getElementById('board-sidebar')?.classList.toggle('is-collapsed');
-  });
+async function onCardDelete() {
+  const modal = state.cardModal;
+  const found = findCard(modal.cardId);
+  const confirmed = await confirmAction(`¿Eliminar la tarjeta «${found?.card.title ?? ''}»? Esta acción no se puede deshacer.`);
+  if (!confirmed) return;
 
-  document.getElementById('logout-btn')?.addEventListener('click', () => {
-    localStorage.removeItem('kanban.token');
-    localStorage.removeItem('token');
-    localStorage.removeItem('kanban.user');
-    window.location.href = '/frontend/login.html';
-  });
+  setBusy(dom.cardForm, true);
+  try {
+    await deleteCard(modal.cardId);
+    await reloadBoard();
+    dom.cardModal.close();
+  } catch (err) {
+    setStatus(dom.cardStatus, errorMessage(err));
+    reloadBoard().catch(() => {});
+  } finally {
+    setBusy(dom.cardForm, false);
+  }
+}
 
-  document.getElementById('wip-toast-close')?.addEventListener('click', () => {
-    document.getElementById('wip-toast').hidden = true;
-  });
+// ---------- Modal: agregar usuario ----------
+function openMemberModal() {
+  dom.memberForm.reset();
+  setStatus(dom.memberStatus, '');
+  renderMembers();
+  dom.memberModal.showModal();
+  dom.memberQuery.focus();
+}
 
-  // Abrir / Cerrar modal Invitar Colaborador
-  document.getElementById('open-invite-modal-btn')?.addEventListener('click', () => {
-    resetInviteModalState();
-    renderBoardMembers();
-    document.getElementById('invite-member-dialog')?.showModal();
-  });
+/** Solo acepta coincidencias exactas de e-mail o nombre, para no agregar a la persona equivocada. */
+function pickUser(results, query) {
+  const wanted = query.toLowerCase();
+  const byEmail = results.filter((user) => user.email?.toLowerCase() === wanted);
+  if (byEmail.length === 1) return { user: byEmail[0] };
+  const byName = results.filter((user) => user.name?.toLowerCase() === wanted);
+  if (byName.length === 1) return { user: byName[0] };
+  if (byName.length > 1) return { ambiguous: true };
+  return {};
+}
 
-  document.getElementById('close-invite-modal-btn')?.addEventListener('click', () => {
-    resetInviteModalState();
-    document.getElementById('invite-member-dialog')?.close();
-  });
+async function onMemberSubmit(event) {
+  event.preventDefault();
+  const query = dom.memberQuery.value.trim();
+  if (!query) {
+    setStatus(dom.memberStatus, 'Escribe un e-mail o un nombre de usuario.');
+    return;
+  }
 
-  document.getElementById('invite-member-form')?.addEventListener('submit', async (e) => {
-    e.preventDefault();
-    const raw = document.getElementById('invite-user-input').value.trim();
-    document.querySelector('.invite-bar')?.classList.remove('has-error');
-    const errorBox = document.getElementById('invite-error-msg');
-    if (errorBox) errorBox.hidden = true;
-
-    const userId = Number(raw);
-    if (!raw || !Number.isInteger(userId) || userId <= 0) {
-      showInviteError('Ingresa el ID numérico del usuario (ej. 2).');
+  setBusy(dom.memberForm, true);
+  setStatus(dom.memberStatus, 'Buscando…', 'info');
+  let phase = 'search';
+  try {
+    const { user, ambiguous } = pickUser(await searchUsers(query), query);
+    if (ambiguous) {
+      setStatus(dom.memberStatus, 'Hay varios usuarios con ese nombre. Usa su e-mail.');
+      return;
+    }
+    if (!user) {
+      setStatus(dom.memberStatus, 'No se encontró ningún usuario con ese e-mail o nombre.');
+      return;
+    }
+    if (state.members.some((member) => member.id === user.id)) {
+      setStatus(dom.memberStatus, `${user.name} ya es participante de este tablero.`);
       return;
     }
 
-    try {
-      await apiFetch(`/boards/${state.boardId}/members`, {
-        method: 'POST',
-        body: JSON.stringify({ user_id: userId })
-      });
-      await reloadBoardData();
-      renderBoardMembers();
-      resetInviteModalState();
-    } catch (err) {
-      if (err.status === 404) {
-        showInviteError('No se encontró este usuario o el endpoint aún no está disponible.');
-      } else if (err.status === 409) {
-        showInviteError('Este usuario ya está agregado en el proyecto.');
-      } else {
-        showInviteError(err.message || 'No se pudo agregar al colaborador.');
-      }
+    phase = 'add';
+    await addBoardMember(state.boardId, user.id);
+    state.members = [...state.members, user];
+    renderMembers();
+    renderColumns();
+    dom.memberForm.reset();
+    setStatus(dom.memberStatus, `${user.name} se agregó al tablero.`, 'success');
+  } catch (err) {
+    const missingEndpoint = phase === 'search' && (err.status === 404 || err.status === 405);
+    setStatus(
+      dom.memberStatus,
+      missingEndpoint
+        ? 'La búsqueda de usuarios todavía no está disponible en el servidor.'
+        : errorMessage(err, { notFound: 'El usuario o el tablero ya no existe.' }),
+    );
+  } finally {
+    setBusy(dom.memberForm, false);
+  }
+}
+
+// ---------- Arrastrar y soltar ----------
+function clearDropTargets() {
+  dom.columns.querySelectorAll('.is-drop-target').forEach((node) => node.classList.remove('is-drop-target'));
+}
+
+function onDragStart(event) {
+  const node = event.target instanceof Element ? event.target.closest('.note-card') : null;
+  if (!node) return;
+  state.draggingCardId = Number(node.dataset.cardId);
+  node.classList.add('is-dragging');
+  event.dataTransfer.effectAllowed = 'move';
+  event.dataTransfer.setData('text/plain', node.dataset.cardId);
+}
+
+function onDragEnd(event) {
+  event.target.classList?.remove('is-dragging');
+  state.draggingCardId = null;
+  clearDropTargets();
+}
+
+function onDragOver(event) {
+  if (state.draggingCardId === null) return;
+  const body = event.target instanceof Element ? event.target.closest('.column-body') : null;
+  if (!body) return;
+  event.preventDefault();
+  event.dataTransfer.dropEffect = 'move';
+  if (!body.classList.contains('is-drop-target')) {
+    clearDropTargets();
+    body.classList.add('is-drop-target');
+  }
+}
+
+function onDragLeave(event) {
+  const body = event.target instanceof Element ? event.target.closest('.column-body') : null;
+  if (body && !body.contains(event.relatedTarget)) body.classList.remove('is-drop-target');
+}
+
+async function onDrop(event) {
+  const body = event.target instanceof Element ? event.target.closest('.column-body') : null;
+  if (!body || state.draggingCardId === null) return;
+  event.preventDefault();
+  clearDropTargets();
+
+  const cardId = state.draggingCardId;
+  const destination = columnById(Number(body.dataset.columnId));
+  const source = findCard(cardId);
+  if (!destination || !source) return;
+
+  // Si se suelta sobre otra tarjeta, ocupa su lugar; si no, va al final
+  const targetNode = event.target.closest('.note-card');
+  let position;
+  if (targetNode && Number(targetNode.dataset.cardId) !== cardId) {
+    position = destination.cards.findIndex((card) => card.id === Number(targetNode.dataset.cardId));
+    if (position < 0) position = undefined;
+  } else if (source.column.id === destination.id) {
+    return; // soltada en su misma columna sin cambiar de lugar
+  }
+
+  try {
+    await moveCard(cardId, destination.id, position);
+  } catch (err) {
+    // 409 = la columna destino ya llegó a su límite WIP: la tarjeta no se mueve
+    toast(errorMessage(err, { conflict: wipMessage(destination) }));
+  }
+  try {
+    await reloadBoard();
+  } catch (err) {
+    toast(errorMessage(err));
+  }
+}
+
+// ---------- Eventos ----------
+function wireEvents() {
+  dom.columns.addEventListener('click', (event) => {
+    const target = event.target.closest('[data-action]');
+    if (!target) return;
+    const { action, columnId, cardId } = target.dataset;
+    if (action === 'toggle-sidebar') setSidebar(!state.sidebarOpen);
+    else if (action === 'add-column') openColumnModal();
+    else if (action === 'add-card') openCardModal({ columnId: Number(columnId) });
+    else if (action === 'edit-card') {
+      const found = findCard(Number(cardId));
+      if (found) openCardModal({ columnId: found.column.id, card: found.card });
     }
   });
 
-  document.getElementById('board-members-list')?.addEventListener('click', async (e) => {
-    const btn = e.target.closest('[data-remove-member]');
-    if (!btn) return;
-    const memberId = Number(btn.dataset.removeMember);
-    try {
-      await apiFetch(`/boards/${state.boardId}/members/${memberId}`, { method: 'DELETE' });
-      await reloadBoardData();
-      renderBoardMembers();
-    } catch (err) {
-      showInviteError(err.message || 'No se pudo quitar al integrante.');
-    }
+  dom.columns.addEventListener('dragstart', onDragStart);
+  dom.columns.addEventListener('dragend', onDragEnd);
+  dom.columns.addEventListener('dragover', onDragOver);
+  dom.columns.addEventListener('dragleave', onDragLeave);
+  dom.columns.addEventListener('drop', onDrop);
+
+  dom.state.addEventListener('click', (event) => {
+    if (event.target.closest('[data-action="retry"]')) loadBoard();
   });
 
-  // Columnas: Crear / Editar
-  document.getElementById('add-column-btn')?.addEventListener('click', () => {
-    document.getElementById('column-dialog-title').textContent = 'Nueva columna';
-    document.getElementById('column-id-input').value = '';
-    document.getElementById('column-name-input').value = '';
-    document.getElementById('column-wip-input').value = '0';
-    document.getElementById('column-dialog')?.showModal();
+  dom.otherBoardsToggle.addEventListener('click', () => {
+    const expanded = dom.otherBoardsToggle.getAttribute('aria-expanded') === 'true';
+    dom.otherBoardsToggle.setAttribute('aria-expanded', String(!expanded));
+    dom.otherBoards.hidden = expanded;
   });
+  dom.addMemberButton.addEventListener('click', openMemberModal);
 
-  document.getElementById('cancel-column-btn')?.addEventListener('click', () => {
-    document.getElementById('column-dialog')?.close();
+  dom.columnForm.addEventListener('submit', onColumnSubmit);
+  dom.cardForm.addEventListener('submit', onCardSubmit);
+  dom.cardDelete.addEventListener('click', onCardDelete);
+  dom.memberForm.addEventListener('submit', onMemberSubmit);
+
+  // El color de la nota se actualiza mientras el usuario lo escoge
+  dom.cardColor.addEventListener('input', () => paintNote(dom.cardModal, dom.cardColor.value));
+
+  document.querySelectorAll('[data-close-dialog]').forEach((button) => {
+    button.addEventListener('click', () => button.closest('dialog').close());
   });
+}
 
-  document.getElementById('column-form')?.addEventListener('submit', async (e) => {
-    e.preventDefault();
-    const colId = document.getElementById('column-id-input').value;
-    const name = document.getElementById('column-name-input').value.trim();
-    const wipLimit = Math.max(0, Number(document.getElementById('column-wip-input').value) || 0);
-    if (!name) return;
+// ---------- Arranque ----------
+function readBoardId() {
+  const params = new URLSearchParams(location.search);
+  const id = Number(params.get('id') ?? params.get('boardId') ?? params.get('board'));
+  return Number.isInteger(id) && id >= 1 ? id : null;
+}
 
-    try {
-      if (colId) {
-        await apiFetch(`/columns/${colId}`, {
-          method: 'PUT',
-          body: JSON.stringify({ name, wip_limit: wipLimit })
-        });
-      } else {
-        await apiFetch(`/boards/${state.boardId}/columns`, {
-          method: 'POST',
-          body: JSON.stringify({ name, wip_limit: wipLimit })
-        });
-      }
-      await reloadBoardData();
-      document.getElementById('column-dialog')?.close();
-    } catch (err) {
-      showWipToast(err.message || 'No se pudo guardar la columna.');
-    }
-  });
+async function init() {
+  if (!isLoggedIn()) {
+    location.replace(PAGES.login);
+    return;
+  }
 
-  // Tarjetas: Crear / Editar / Mover / Eliminar
-  const cardPriorityInput = document.getElementById('card-priority-input');
-  const cardColorInput = document.getElementById('card-color-input');
-  const cardColorHex = document.getElementById('card-color-hex');
+  state.boardId = readBoardId();
+  dom.userName.textContent = getUser()?.name ?? 'Usuario';
+  wireEvents();
 
-  cardPriorityInput?.addEventListener('change', () => {
-    const suggested = PRIORITY_COLORS[cardPriorityInput.value] || '#fde047';
-    cardColorInput.value = suggested;
-    cardColorHex.textContent = suggested;
-  });
+  if (state.boardId === null) {
+    dom.title.textContent = 'Tablero';
+    showState('No se indicó qué tablero abrir.', { dashboard: true });
+    return;
+  }
 
-  cardColorInput?.addEventListener('input', () => {
-    cardColorHex.textContent = cardColorInput.value;
-  });
-
-  document.getElementById('cancel-card-btn')?.addEventListener('click', () => {
-    document.getElementById('card-dialog')?.close();
-  });
-
-  document.getElementById('card-form')?.addEventListener('submit', async (e) => {
-    e.preventDefault();
-    const cardId = document.getElementById('card-id-input').value;
-    const columnId = Number(document.getElementById('card-column-id-input').value);
-    const title = document.getElementById('card-title-input').value.trim();
-    const description = document.getElementById('card-desc-input').value.trim();
-    const priority = cardPriorityInput.value;
-    const color = cardColorInput.value;
-
-    if (!title) return;
-
-    try {
-      if (cardId) {
-        await apiFetch(`/cards/${cardId}`, {
-          method: 'PUT',
-          body: JSON.stringify({ title, description, priority, color })
-        });
-      } else {
-        await apiFetch(`/columns/${columnId}/cards`, {
-          method: 'POST',
-          body: JSON.stringify({ title, description, priority, color })
-        });
-      }
-      await reloadBoardData();
-      document.getElementById('card-dialog')?.close();
-    } catch (err) {
-      if (err.status === 409) {
-        showWipToast(err.message || 'La columna alcanzó su límite WIP.');
-      } else {
-        showWipToast(err.message || 'No se pudo guardar la tarjeta.');
-      }
-    }
-  });
-
-  const columnsContainer = document.getElementById('columns-container');
-
-  columnsContainer?.addEventListener('click', async (e) => {
-    const btn = e.target.closest('[data-action]');
-    if (!btn) return;
-
-    const action = btn.dataset.action;
-    const colId = Number(btn.dataset.columnId);
-    const cardId = Number(btn.dataset.cardId);
-
-    if (action === 'edit-column') {
-      const col = state.columns.find((c) => Number(c.id) === colId);
-      if (!col) return;
-      document.getElementById('column-dialog-title').textContent = 'Editar columna';
-      document.getElementById('column-id-input').value = col.id;
-      document.getElementById('column-name-input').value = col.name;
-      document.getElementById('column-wip-input').value = col.wip_limit || 0;
-      document.getElementById('column-dialog')?.showModal();
-    }
-
-    if (action === 'new-card') {
-      document.getElementById('card-dialog-title').textContent = 'Nueva tarjeta';
-      document.getElementById('card-id-input').value = '';
-      document.getElementById('card-column-id-input').value = colId;
-      document.getElementById('card-title-input').value = '';
-      document.getElementById('card-desc-input').value = '';
-      cardPriorityInput.value = 'media';
-      cardColorInput.value = PRIORITY_COLORS.media;
-      cardColorHex.textContent = PRIORITY_COLORS.media;
-      document.getElementById('card-dialog')?.showModal();
-    }
-
-    if (action === 'edit-card') {
-      const col = state.columns.find((c) => Number(c.id) === colId);
-      const card = col?.cards?.find((c) => Number(c.id) === cardId);
-      if (!card) return;
-      document.getElementById('card-dialog-title').textContent = 'Editar tarjeta';
-      document.getElementById('card-id-input').value = card.id;
-      document.getElementById('card-column-id-input').value = colId;
-      document.getElementById('card-title-input').value = card.title;
-      document.getElementById('card-desc-input').value = card.description || '';
-      cardPriorityInput.value = card.priority || 'media';
-      const currentColor = card.color || PRIORITY_COLORS[card.priority] || PRIORITY_COLORS.media;
-      cardColorInput.value = currentColor;
-      cardColorHex.textContent = currentColor;
-      document.getElementById('card-dialog')?.showModal();
-    }
-
-    if (action === 'delete-card') {
-      try {
-        await apiFetch(`/cards/${cardId}`, { method: 'DELETE' });
-        await reloadBoardData();
-      } catch (err) {
-        showWipToast(err.message || 'No se pudo eliminar la tarjeta.');
-      }
-    }
-
-    if (action === 'move-left' || action === 'move-right') {
-      const targetColId = Number(btn.dataset.targetCol);
-      if (targetColId) await moveCardToColumn(cardId, targetColId);
-    }
-  });
-
-  // Drag & Drop entre columnas
-  columnsContainer?.addEventListener('dragstart', (e) => {
-    const cardEl = e.target.closest('.kanban-card');
-    if (cardEl) state.draggedCardId = Number(cardEl.dataset.cardId);
-  });
-
-  columnsContainer?.addEventListener('dragover', (e) => {
-    if (e.target.closest('[data-drop-column]')) e.preventDefault();
-  });
-
-  columnsContainer?.addEventListener('drop', async (e) => {
-    const dropZone = e.target.closest('[data-drop-column]');
-    if (!dropZone || !state.draggedCardId) return;
-    e.preventDefault();
-    const cardId = state.draggedCardId;
-    state.draggedCardId = null;
-    await moveCardToColumn(cardId, Number(dropZone.dataset.dropColumn));
-  });
+  dom.metricsLink.href = `${PAGES.metrics}?id=${state.boardId}`;
+  loadOtherBoards();
+  await loadBoard();
 }
 
 init();
