@@ -141,3 +141,12 @@ func (repository BoardRepository) DeleteByMember(requestContext context.Context,
 	}
 	return nil
 }
+
+func (repository BoardRepository) IsMember(requestContext context.Context, boardID uint, userID uint) (bool, error) {
+	var isMember bool
+	queryError := repository.Database.QueryRowContext(requestContext,
+		"SELECT EXISTS(SELECT 1 FROM boards_users WHERE board_id = ? AND user_id = ?)",
+		boardID, userID,
+	).Scan(&isMember)
+	return isMember, queryError
+}
