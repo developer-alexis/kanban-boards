@@ -35,6 +35,7 @@ func main() {
 	// Build the concrete pieces...
 	userRepository := mysqlpersistence.UserRepository{Database: database}
 	boardRepository := mysqlpersistence.BoardRepository{Database: database}
+	columnRepository := mysqlpersistence.ColumnRepository{Database: database}
 	passwordHasher := security.BcryptHasher{}
 	tokenIssuer := security.JWTIssuer{
 		Secret:     []byte(configuration.JWTSecret),
@@ -58,12 +59,18 @@ func main() {
 	boardHandler := httpapi.BoardHandler{
 		Create: application.CreateBoard{Boards: boardRepository},
 		List:   application.ListBoards{Boards: boardRepository},
-		Get:    application.GetBoard{Boards: boardRepository},
+		Get:    application.GetBoard{Boards: boardRepository, Columns: columnRepository},
 		Update: application.UpdateBoard{Boards: boardRepository},
 		Delete: application.DeleteBoard{Boards: boardRepository},
 	}
 
-	router := httpapi.NewRouter(authHandler, boardHandler, tokenIssuer)
+	columnHandler := httpapi.ColumnHandler{
+		Create: application.CreateColumn{Boards: boardRepository, Columns: columnRepository},
+		Update: application.UpdateColumn{Boards: boardRepository, Columns: columnRepository},
+		Delete: application.DeleteColumn{Boards: boardRepository, Columns: columnRepository},
+	}
+
+	router := httpapi.NewRouter(authHandler, boardHandler, columnHandler, tokenIssuer)
 
 	log.Printf("listening on :%s", configuration.Port)
 	log.Fatal(http.ListenAndServe(":"+configuration.Port, router))

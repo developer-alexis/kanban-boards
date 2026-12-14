@@ -6,21 +6,34 @@ import (
 	"kanban-dashboard/internal/application"
 )
 
-func NewRouter(authHandler AuthHandler, boardHandler BoardHandler, tokenIssuer application.TokenIssuer) http.Handler {
+func NewRouter(
+	authHandler AuthHandler,
+	boardHandler BoardHandler,
+	columnHandler ColumnHandler,
+	tokenIssuer application.TokenIssuer,
+) http.Handler {
 	serveMux := http.NewServeMux()
+
+	protect := func(handlerFunction http.HandlerFunc) http.Handler {
+		return requireAuthentication(tokenIssuer, handlerFunction)
+	}
 
 	serveMux.HandleFunc("GET /health", func(responseWriter http.ResponseWriter, request *http.Request) {
 		writeJSON(responseWriter, http.StatusOK, map[string]string{"status": "ok"})
 	})
 	serveMux.HandleFunc("POST /auth/register", authHandler.register)
 	serveMux.HandleFunc("POST /auth/login", authHandler.login)
-	serveMux.Handle("GET /auth/me", requireAuthentication(tokenIssuer, http.HandlerFunc(authHandler.currentUser)))
+	serveMux.Handle("GET /auth/me", protect(authHandler.currentUser))
 
-	serveMux.Handle("GET /boards", requireAuthentication(tokenIssuer, http.HandlerFunc(boardHandler.list)))
-	serveMux.Handle("POST /boards", requireAuthentication(tokenIssuer, http.HandlerFunc(boardHandler.create)))
-	serveMux.Handle("GET /boards/{boardId}", requireAuthentication(tokenIssuer, http.HandlerFunc(boardHandler.get)))
-	serveMux.Handle("PUT /boards/{boardId}", requireAuthentication(tokenIssuer, http.HandlerFunc(boardHandler.update)))
-	serveMux.Handle("DELETE /boards/{boardId}", requireAuthentication(tokenIssuer, http.HandlerFunc(boardHandler.delete)))
+	serveMux.Handle("GET /boards", protect(boardHandler.list))
+	serveMux.Handle("POST /boards", protect(boardHandler.create))
+	serveMux.Handle("GET /boards/{boardId}", protect(boardHandler.get))
+	serveMux.Handle("PUT /boards/{boardId}", protect(boardHandler.update))
+	serveMux.Handle("DELETE /boards/{boardId}", protect(boardHandler.delete))
+
+	serveMux.Handle("POST /boards/{boardId}/columns", protect(columnHandler.create))
+	serveMux.Handle("PUT /columns/{columnId}", protect(columnHandler.update))
+	serveMux.Handle("DELETE /columns/{columnId}", protect(columnHandler.delete))
 
 	return allowCrossOriginRequests(serveMux)
 }
