@@ -180,3 +180,7 @@ export function addCardLabel(cardId, labelId) {
 export function removeCardLabel(cardId, labelId) {
   return request(`/cards/${cardId}/labels/${labelId}`, { method: 'DELETE' });
 }
+/** GET /users/search?q= -> [{ id, name, email }] */
+export async function searchUsers(query) {
+  return (await request(`/users/search?q=${encodeURIComponent(query)}`)) ?? [];
+}

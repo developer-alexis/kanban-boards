@@ -23,7 +23,7 @@ import {
 // ---------- Constantes ----------
 const ICONS = Object.freeze({
   plus: 'assets/icons/plus-icon.svg',
-  profile: 'assets/icons/profile-icon.svg',
+  profile: 'assets/icons/account-profile-icon.svg',
   edit: 'assets/icons/edit-icon.svg',
 });
 
