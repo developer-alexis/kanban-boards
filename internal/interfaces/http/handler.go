@@ -32,15 +32,21 @@ func writeDomainError(responseWriter http.ResponseWriter, domainError error) {
 	case errors.Is(domainError, user.ErrorInvalidName),
 		errors.Is(domainError, user.ErrorInvalidEmail),
 		errors.Is(domainError, user.ErrorInvalidPassword),
-		errors.Is(domainError, board.ErrorInvalidBoardName):
+		errors.Is(domainError, board.ErrorInvalidBoardName),
+		errors.Is(domainError, board.ErrorInvalidColumnName),
+		errors.Is(domainError, board.ErrorInvalidColumnPosition),
+		errors.Is(domainError, board.ErrorInvalidWipLimit),
+		errors.Is(domainError, board.ErrorInvalidColor):
 		writeError(responseWriter, http.StatusBadRequest, domainError.Error()) // 400
-	case errors.Is(domainError, user.ErrorEmailAlreadyRegistered):
+	case errors.Is(domainError, user.ErrorEmailAlreadyRegistered),
+		errors.Is(domainError, board.ErrorWipLimitReached):
 		writeError(responseWriter, http.StatusConflict, domainError.Error()) // 409
 	case errors.Is(domainError, user.ErrorInvalidCredentials):
 		writeError(responseWriter, http.StatusUnauthorized, domainError.Error()) // 401
 	case errors.Is(domainError, user.ErrorUserNotFound):
 		writeError(responseWriter, http.StatusUnauthorized, "invalid or expired token") // 401
-	case errors.Is(domainError, board.ErrorBoardNotFound):
+	case errors.Is(domainError, board.ErrorBoardNotFound),
+		errors.Is(domainError, board.ErrorColumnNotFound):
 		writeError(responseWriter, http.StatusNotFound, domainError.Error()) // 404
 	default:
 		writeError(responseWriter, http.StatusInternalServerError, "internal error") // 500

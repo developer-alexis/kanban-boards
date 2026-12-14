@@ -6,10 +6,25 @@ import (
 	"kanban-dashboard/internal/domain/board"
 )
 
-type GetBoard struct {
-	Boards board.Repository
+type BoardDetails struct {
+	Board   *board.Board
+	Columns []board.Column
 }
 
-func (useCase GetBoard) Execute(requestContext context.Context, boardID uint, requestingUserID uint) (*board.Board, error) {
-	return useCase.Boards.FindByMember(requestContext, boardID, requestingUserID)
+type GetBoard struct {
+	Boards  board.Repository
+	Columns board.ColumnRepository
+}
+
+func (useCase GetBoard) Execute(requestContext context.Context, boardID uint, requestingUserID uint) (*BoardDetails, error) {
+	foundBoard, findingError := useCase.Boards.FindByMember(requestContext, boardID, requestingUserID)
+	if findingError != nil {
+		return nil, findingError
+	}
+
+	foundColumns, listingError := useCase.Columns.ListByBoard(requestContext, boardID)
+	if listingError != nil {
+		return nil, listingError
+	}
+	return &BoardDetails{Board: foundBoard, Columns: foundColumns}, nil
 }

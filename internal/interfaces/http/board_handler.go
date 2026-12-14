@@ -25,6 +25,20 @@ type boardResponse struct {
 	CreatedAt   time.Time `json:"created_at"`
 }
 
+// The board page needs columns (with cards), labels and members.
+// Cards, labels and members are empty lists until those slices exist.
+type columnWithCardsResponse struct {
+	columnResponse
+	Cards []any `json:"cards"`
+}
+
+type boardDetailResponse struct {
+	boardResponse
+	Columns []columnWithCardsResponse `json:"columns"`
+	Labels  []any                     `json:"labels"`
+	Members []any                     `json:"members"`
+}
+
 func toBoardResponse(foundBoard board.Board) boardResponse {
 	response := boardResponse{
 		ID:        foundBoard.ID,
@@ -90,13 +104,25 @@ func (handler BoardHandler) get(responseWriter http.ResponseWriter, request *htt
 		return
 	}
 
-	foundBoard, findingError := handler.Get.Execute(request.Context(), boardID, AuthenticatedUserID(request))
+	details, findingError := handler.Get.Execute(request.Context(), boardID, AuthenticatedUserID(request))
 	if findingError != nil {
 		writeDomainError(responseWriter, findingError)
 		return
 	}
 
-	writeJSON(responseWriter, http.StatusOK, toBoardResponse(*foundBoard)) // 200
+	response := boardDetailResponse{
+		boardResponse: toBoardResponse(*details.Board),
+		Columns:       make([]columnWithCardsResponse, 0, len(details.Columns)),
+		Labels:        []any{},
+		Members:       []any{},
+	}
+	for _, foundColumn := range details.Columns {
+		response.Columns = append(response.Columns, columnWithCardsResponse{
+			columnResponse: toColumnResponse(foundColumn),
+			Cards:          []any{},
+		})
+	}
+	writeJSON(responseWriter, http.StatusOK, response) // 200
 }
 
 func (handler BoardHandler) update(responseWriter http.ResponseWriter, request *http.Request) {

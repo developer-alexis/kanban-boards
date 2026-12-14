@@ -52,4 +52,7 @@ type Repository interface {
 	// DeleteByMember deletes the board if the user is a member of it.
 	// Returns ErrorBoardNotFound if the board doesn't exist or the user is not a member.
 	DeleteByMember(requestContext context.Context, boardID uint, memberUserID uint) error
+
+	// IsMember tells whether the user belongs to the board.
+	IsMember(requestContext context.Context, boardID uint, userID uint) (bool, error)
 }
