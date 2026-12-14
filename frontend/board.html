@@ -1,23 +1,194 @@
 <!DOCTYPE html>
 <html lang="es">
-
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Proyecto</title>
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600;700&display=swap"
-        rel="stylesheet">
-    <link rel="stylesheet" href="/frontend/css/base.css">
-    <link rel="stylesheet" href="/frontend/css/layout.css">
-    <link rel="stylesheet" href="/frontend/css/components.css">
-    <link rel="stylesheet" href="/frontend/css/pages/board.css">
-    <script src="/frontend/js/board.js" defer></script>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Tablero Kanban</title>
+  <link rel="stylesheet" href="/frontend/css/base.css">
+  <link rel="stylesheet" href="/frontend/css/layout.css">
+  <link rel="stylesheet" href="/frontend/css/components.css">
+  <link rel="stylesheet" href="/frontend/css/pages/board.css">
+  <script type="module" src="/frontend/js/board.js"></script>
 </head>
+<body class="page-board">
 
-<body>
+  <!-- Barra superior: título y descripción del tablero -->
+  <header class="board-header">
+    <h1 class="board-title" id="board-title">Cargando…</h1>
+    <p class="board-description" id="board-description"></p>
+  </header>
 
+  <div class="board-workspace" id="workspace">
+
+    <!-- Panel de perfil (se abre con la flecha de la primera columna) -->
+    <aside class="board-sidebar" id="sidebar" aria-label="Perfil y otros tableros" inert>
+      <div class="sidebar-header">
+        <div class="user-chip user-chip-small">
+          <img class="sidebar-avatar" src="assets/icons/account-profile-icon.svg" alt="">
+          <span class="user-chip-name" id="sidebar-user-name">Usuario</span>
+        </div>
+      </div>
+
+      <nav class="sidebar-nav" aria-label="Otros tableros">
+        <button type="button" class="sidebar-section-toggle" id="other-boards-toggle"
+                aria-expanded="true" aria-controls="other-boards">
+          <span>Otros proyectos</span>
+          <svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path d="M7 10l5 5 5-5z" fill="currentColor"/></svg>
+        </button>
+        <ul class="sidebar-list" id="other-boards"></ul>
+      </nav>
+
+      <div class="sidebar-footer">
+        <button type="button" class="icon-button" id="add-member-button" aria-label="Agregar usuario al tablero">
+          <svg viewBox="0 0 50 50" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="21" cy="14" r="8"/>
+            <path d="M5 42c0-9 7-15 16-15 3 0 5.5.6 7.5 1.7"/>
+            <path d="M38 33v14M31 40h14"/>
+          </svg>
+        </button>
+        <a class="icon-button" href="dashboard.html" aria-label="Salir al menú principal">
+          <svg viewBox="0 0 50 50" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M6 25h24M16 15L6 25l10 10"/>
+            <path d="M30 8h14v34H30"/>
+          </svg>
+        </a>
+      </div>
+    </aside>
+
+    <!-- Columnas -->
+    <main class="board-main">
+      <div class="board-columns" id="columns"></div>
+      <div class="board-state" id="board-state" role="status" hidden></div>
+    </main>
+  </div>
+
+  <!-- Botón flotante: ir a métricas -->
+  <a class="floating-action icon-button board-metrics-link" id="metrics-link" href="metrics.html" aria-label="Ver métricas del tablero">
+    <svg viewBox="0 0 50 50" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <rect x="3" y="6" width="44" height="38" rx="4"/>
+      <path d="M10 34l10-10 7 7 13-14M32 17h8v8"/>
+    </svg>
+  </a>
+
+  <!-- Modal: crear columna -->
+  <dialog class="modal" id="column-modal" aria-labelledby="column-modal-title">
+    <form id="column-form" novalidate>
+      <h2 class="modal-title" id="column-modal-title">Crear columna</h2>
+      <div class="modal-body">
+        <div class="column-form-top">
+          <div class="field">
+            <label class="field-label" for="column-name">Nombre de columna</label>
+            <input class="field-input" id="column-name" name="name" maxlength="100" placeholder="Nombre..." autocomplete="off" required>
+            <p class="field-error" id="column-name-error"></p>
+          </div>
+          <div class="field field-wip">
+            <label class="field-label" for="column-wip">Límite WIP (opcional)</label>
+            <input class="field-input" id="column-wip" name="wip" type="number" min="0" step="1" inputmode="numeric" placeholder="0">
+            <p class="field-error" id="column-wip-error"></p>
+          </div>
+        </div>
+
+        <fieldset class="position-fieldset">
+          <legend class="field-label">Posición</legend>
+          <div class="position-options" id="column-position-options"></div>
+        </fieldset>
+
+        <p class="form-status" id="column-status" role="alert"></p>
+      </div>
+      <div class="modal-actions">
+        <button type="button" class="button button-secondary" data-close-dialog>Cancelar</button>
+        <button type="submit" class="button button-primary">Aceptar</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- Modal: nueva tarjeta / editar tarjeta (toma el color elegido) -->
+  <dialog class="modal modal-note" id="card-modal" aria-labelledby="card-modal-title">
+    <form id="card-form" novalidate>
+      <h2 class="modal-title" id="card-modal-title">Nueva tarjeta</h2>
+
+      <div class="field">
+        <label class="sr-only" for="card-title">Título</label>
+        <input class="note-title-input" id="card-title" maxlength="100" placeholder="Título" autocomplete="off" required>
+        <p class="field-error" id="card-title-error"></p>
+      </div>
+
+      <div class="note-form-row">
+        <div class="note-options">
+          <div class="note-options-field">
+            <label for="card-priority">Prioridad</label>
+            <select class="note-options-select" id="card-priority">
+              <option value="">Sin prioridad</option>
+              <option value="alta">Alta</option>
+              <option value="media">Media</option>
+              <option value="baja">Baja</option>
+            </select>
+          </div>
+          <div class="note-options-field">
+            <label for="card-assignee">Asignado a</label>
+            <select class="note-options-select" id="card-assignee"></select>
+          </div>
+          <div class="note-options-field" id="card-column-field" hidden>
+            <label for="card-column">Columna</label>
+            <select class="note-options-select" id="card-column"></select>
+          </div>
+        </div>
+
+        <div class="note-options-field note-color-field">
+          <label for="card-color">Color</label>
+          <input class="color-picker" id="card-color" type="color" value="#FEFF9C" aria-label="Color de la tarjeta">
+        </div>
+      </div>
+
+      <div class="field note-description-field">
+        <label class="sr-only" for="card-description">Descripción</label>
+        <textarea class="note-description-input" id="card-description" placeholder="Descripción" rows="6"></textarea>
+      </div>
+
+      <p class="form-status" id="card-status" role="alert"></p>
+
+      <div class="modal-actions">
+        <button type="button" class="button button-secondary" data-close-dialog>Cancelar</button>
+        <button type="button" class="button button-danger" id="card-delete" hidden>Eliminar</button>
+        <button type="submit" class="button button-primary">Aceptar</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- Modal: agregar usuario -->
+  <dialog class="modal modal-compact" id="member-modal" aria-labelledby="member-modal-title">
+    <button type="button" class="icon-button icon-button-small modal-close" data-close-dialog aria-label="Cerrar">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M5 5l14 14M19 5L5 19"/></svg>
+    </button>
+    <h2 class="modal-title" id="member-modal-title">Agregar Usuario</h2>
+
+    <form class="member-search" id="member-form" novalidate>
+      <label class="sr-only" for="member-query">E-mail o usuario</label>
+      <input class="member-search-input" id="member-query" maxlength="150" placeholder="E-mail o usuario" autocomplete="off">
+      <button type="submit" class="button button-primary member-search-button">Agregar +</button>
+    </form>
+    <p class="form-status" id="member-status" role="status"></p>
+
+    <section class="member-section" aria-labelledby="member-list-title">
+      <h3 class="member-list-title" id="member-list-title">Participantes</h3>
+      <ul class="member-list" id="member-list"></ul>
+    </section>
+  </dialog>
+
+  <!-- Modal: confirmar eliminación -->
+  <dialog class="modal modal-compact" id="confirm-modal" aria-labelledby="confirm-title">
+    <form method="dialog">
+      <h2 class="modal-title" id="confirm-title">Eliminar tarjeta</h2>
+      <p class="confirm-text" id="confirm-text"></p>
+      <div class="modal-actions">
+        <button type="submit" class="button button-secondary" value="cancel">Cancelar</button>
+        <button type="submit" class="button button-danger" value="ok">Eliminar</button>
+      </div>
+    </form>
+  </dialog>
+
+  <div class="toast-region" id="toast-region" aria-live="polite"></div>
+
+  <script type="module" src="js/board.js"></script>
 </body>
-
 </html>
