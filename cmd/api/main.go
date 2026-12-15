@@ -36,6 +36,7 @@ func main() {
 	userRepository := mysqlpersistence.UserRepository{Database: database}
 	boardRepository := mysqlpersistence.BoardRepository{Database: database}
 	columnRepository := mysqlpersistence.ColumnRepository{Database: database}
+	cardRepository := mysqlpersistence.CardRepository{Database: database}
 	passwordHasher := security.BcryptHasher{}
 	tokenIssuer := security.JWTIssuer{
 		Secret:     []byte(configuration.JWTSecret),
@@ -59,7 +60,7 @@ func main() {
 	boardHandler := httpapi.BoardHandler{
 		Create: application.CreateBoard{Boards: boardRepository},
 		List:   application.ListBoards{Boards: boardRepository},
-		Get:    application.GetBoard{Boards: boardRepository, Columns: columnRepository},
+		Get:    application.GetBoard{Boards: boardRepository, Columns: columnRepository, Cards: cardRepository},
 		Update: application.UpdateBoard{Boards: boardRepository},
 		Delete: application.DeleteBoard{Boards: boardRepository},
 	}
@@ -70,7 +71,18 @@ func main() {
 		Delete: application.DeleteColumn{Boards: boardRepository, Columns: columnRepository},
 	}
 
-	router := httpapi.NewRouter(authHandler, boardHandler, columnHandler, tokenIssuer)
+	cardHandler := httpapi.CardHandler{
+		Create: application.CreateCard{Boards: boardRepository, Columns: columnRepository, Cards: cardRepository},
+		Update: application.UpdateCard{Boards: boardRepository, Columns: columnRepository, Cards: cardRepository},
+		Delete: application.DeleteCard{Boards: boardRepository, Columns: columnRepository, Cards: cardRepository},
+		Move:   application.MoveCard{Boards: boardRepository, Columns: columnRepository, Cards: cardRepository},
+	}
+
+	metricsHandler := httpapi.MetricsHandler{
+		Get: application.GetMetrics{Boards: boardRepository, Columns: columnRepository, Cards: cardRepository},
+	}
+
+	router := httpapi.NewRouter(authHandler, boardHandler, columnHandler, cardHandler, metricsHandler, tokenIssuer)
 
 	log.Printf("listening on :%s", configuration.Port)
 	log.Fatal(http.ListenAndServe(":"+configuration.Port, router))

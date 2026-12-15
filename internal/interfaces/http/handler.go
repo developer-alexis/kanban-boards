@@ -36,7 +36,9 @@ func writeDomainError(responseWriter http.ResponseWriter, domainError error) {
 		errors.Is(domainError, board.ErrorInvalidColumnName),
 		errors.Is(domainError, board.ErrorInvalidColumnPosition),
 		errors.Is(domainError, board.ErrorInvalidWipLimit),
-		errors.Is(domainError, board.ErrorInvalidColor):
+		errors.Is(domainError, board.ErrorInvalidColor),
+		errors.Is(domainError, board.ErrorInvalidCardTitle),
+		errors.Is(domainError, board.ErrorInvalidCardPriority):
 		writeError(responseWriter, http.StatusBadRequest, domainError.Error()) // 400
 	case errors.Is(domainError, user.ErrorEmailAlreadyRegistered),
 		errors.Is(domainError, board.ErrorWipLimitReached):
@@ -46,7 +48,8 @@ func writeDomainError(responseWriter http.ResponseWriter, domainError error) {
 	case errors.Is(domainError, user.ErrorUserNotFound):
 		writeError(responseWriter, http.StatusUnauthorized, "invalid or expired token") // 401
 	case errors.Is(domainError, board.ErrorBoardNotFound),
-		errors.Is(domainError, board.ErrorColumnNotFound):
+		errors.Is(domainError, board.ErrorColumnNotFound),
+		errors.Is(domainError, board.ErrorCardNotFound):
 		writeError(responseWriter, http.StatusNotFound, domainError.Error()) // 404
 	default:
 		writeError(responseWriter, http.StatusInternalServerError, "internal error") // 500

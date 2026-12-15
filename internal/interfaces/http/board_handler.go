@@ -29,7 +29,7 @@ type boardResponse struct {
 // Cards, labels and members are empty lists until those slices exist.
 type columnWithCardsResponse struct {
 	columnResponse
-	Cards []any `json:"cards"`
+	Cards []cardResponse `json:"cards"`
 }
 
 type boardDetailResponse struct {
@@ -117,9 +117,15 @@ func (handler BoardHandler) get(responseWriter http.ResponseWriter, request *htt
 		Members:       []any{},
 	}
 	for _, foundColumn := range details.Columns {
+		columnCards := []cardResponse{}
+		for _, foundCard := range details.Cards {
+			if foundCard.ColumnID == foundColumn.ID {
+				columnCards = append(columnCards, toCardResponse(foundCard))
+			}
+		}
 		response.Columns = append(response.Columns, columnWithCardsResponse{
 			columnResponse: toColumnResponse(foundColumn),
-			Cards:          []any{},
+			Cards:          columnCards,
 		})
 	}
 	writeJSON(responseWriter, http.StatusOK, response) // 200

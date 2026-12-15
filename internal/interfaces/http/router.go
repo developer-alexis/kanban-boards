@@ -10,6 +10,8 @@ func NewRouter(
 	authHandler AuthHandler,
 	boardHandler BoardHandler,
 	columnHandler ColumnHandler,
+	cardHandler CardHandler,
+	metricsHandler MetricsHandler,
 	tokenIssuer application.TokenIssuer,
 ) http.Handler {
 	serveMux := http.NewServeMux()
@@ -31,9 +33,16 @@ func NewRouter(
 	serveMux.Handle("PUT /boards/{boardId}", protect(boardHandler.update))
 	serveMux.Handle("DELETE /boards/{boardId}", protect(boardHandler.delete))
 
+	serveMux.Handle("GET /boards/{boardId}/metrics", protect(metricsHandler.get))
+
 	serveMux.Handle("POST /boards/{boardId}/columns", protect(columnHandler.create))
 	serveMux.Handle("PUT /columns/{columnId}", protect(columnHandler.update))
 	serveMux.Handle("DELETE /columns/{columnId}", protect(columnHandler.delete))
+
+	serveMux.Handle("POST /columns/{columnId}/cards", protect(cardHandler.create))
+	serveMux.Handle("PUT /cards/{cardId}", protect(cardHandler.update))
+	serveMux.Handle("DELETE /cards/{cardId}", protect(cardHandler.delete))
+	serveMux.Handle("POST /cards/{cardId}/move", protect(cardHandler.move))
 
 	return allowCrossOriginRequests(serveMux)
 }

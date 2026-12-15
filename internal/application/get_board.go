@@ -9,11 +9,13 @@ import (
 type BoardDetails struct {
 	Board   *board.Board
 	Columns []board.Column
+	Cards   []board.Card
 }
 
 type GetBoard struct {
 	Boards  board.Repository
 	Columns board.ColumnRepository
+	Cards   board.CardRepository
 }
 
 func (useCase GetBoard) Execute(requestContext context.Context, boardID uint, requestingUserID uint) (*BoardDetails, error) {
@@ -26,5 +28,10 @@ func (useCase GetBoard) Execute(requestContext context.Context, boardID uint, re
 	if listingError != nil {
 		return nil, listingError
 	}
-	return &BoardDetails{Board: foundBoard, Columns: foundColumns}, nil
+
+	foundCards, cardsError := useCase.Cards.ListByBoard(requestContext, boardID)
+	if cardsError != nil {
+		return nil, cardsError
+	}
+	return &BoardDetails{Board: foundBoard, Columns: foundColumns, Cards: foundCards}, nil
 }
