@@ -1,0 +1,247 @@
+.metrics-page {
+  min-height: 100vh;
+  background-color: var(--color-bg, #f9fafb);
+  color: var(--color-text, #1f2937);
+  display: flex;
+  flex-direction: column;
+}
+
+.metrics-topbar {
+  background-color: #5a5a5a;
+  color: #ffffff;
+  padding: 0.85rem 1.5rem;
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+}
+
+.metrics-back-btn {
+  width: 40px;
+  height: 40px;
+  border-radius: 8px;
+  background-color: var(--color-aqua, #459388);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.metrics-back-btn img {
+  width: 20px;
+  height: 20px;
+  transform: rotate(180deg);
+}
+
+.metrics-topbar__title {
+  margin: 0;
+  font-size: 1.35rem;
+  font-weight: 600;
+  flex: 1;
+}
+
+.metrics-refresh-btn {
+  background-color: var(--color-aqua, #459388);
+  color: #ffffff;
+  border: none;
+  border-radius: 8px;
+  padding: 0.5rem 1rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.metrics-container {
+  width: 100%;
+  max-width: 1200px;
+  margin: 0 auto;
+  padding: 1.5rem;
+  display: flex;
+  flex-direction: column;
+  gap: 1.5rem;
+}
+
+.metrics-status {
+  padding: 0.75rem 1rem;
+  border-radius: 8px;
+  background-color: #fee2e2;
+  color: #991b1b;
+  font-size: 0.9rem;
+  margin: 0;
+}
+
+.metrics-summary-bar {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+  gap: 1rem;
+}
+
+.summary-pill-card {
+  background-color: #ffffff;
+  border: 1px solid #e5e7eb;
+  border-radius: 12px;
+  padding: 1.1rem 1.25rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.05);
+}
+
+.summary-pill-card__label {
+  font-size: 0.82rem;
+  color: #6b7280;
+  font-weight: 500;
+}
+
+.summary-pill-card__value {
+  font-size: 1.65rem;
+  font-weight: 700;
+  color: #111827;
+}
+
+.metrics-main-grid {
+  display: grid;
+  grid-template-columns: 1.5fr 1fr;
+  gap: 1.5rem;
+  align-items: start;
+}
+
+@media (max-width: 860px) {
+  .metrics-main-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+.metrics-section-title {
+  margin: 0 0 0.85rem 0;
+  font-size: 1.05rem;
+  font-weight: 600;
+}
+
+.column-metric-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: 1rem;
+}
+
+.col-kpi-card {
+  background-color: #ffffff;
+  border: 1px solid #e5e7eb;
+  border-radius: 12px;
+  padding: 1rem 1.1rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.65rem;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.05);
+}
+
+.col-kpi-card.is-over-limit {
+  border-color: #dc2626;
+  background-color: #fef2f2;
+}
+
+.col-kpi-card__header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.col-kpi-card__name {
+  margin: 0;
+  font-size: 0.98rem;
+  font-weight: 600;
+}
+
+.col-kpi-card__badge {
+  font-size: 0.78rem;
+  font-weight: 700;
+  padding: 0.15rem 0.55rem;
+  border-radius: 999px;
+  background-color: #e5e7eb;
+  color: #1f2937;
+}
+
+.col-kpi-card.is-over-limit .col-kpi-card__badge {
+  background-color: #dc2626;
+  color: #ffffff;
+}
+
+.col-kpi-progress {
+  width: 100%;
+  height: 8px;
+  background-color: #e5e7eb;
+  border-radius: 999px;
+  overflow: hidden;
+}
+
+.col-kpi-progress__fill {
+  height: 100%;
+  background-color: var(--color-aqua, #459388);
+  transition: width 0.25s ease;
+}
+
+.col-kpi-card.is-over-limit .col-kpi-progress__fill {
+  background-color: #dc2626;
+}
+
+.metrics-panels-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+
+.analytics-card {
+  background-color: #ffffff;
+  border: 1px solid #e5e7eb;
+  border-radius: 12px;
+  padding: 1.15rem;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.05);
+}
+
+.analytics-card__title {
+  margin: 0 0 0.75rem 0;
+  font-size: 1rem;
+  font-weight: 600;
+}
+
+.analytics-legend {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.55rem;
+}
+
+.analytics-legend li {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 0.45rem 0.65rem;
+  background-color: #f9fafb;
+  border-radius: 8px;
+  font-size: 0.88rem;
+}
+
+.board-shortcut-fab {
+  position: fixed;
+  right: 1.25rem;
+  bottom: 1.25rem;
+  width: 46px;
+  height: 40px;
+  background-color: #ffffff;
+  border: 2px solid #111827;
+  border-radius: 8px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 4px 10px rgba(0, 0, 0, 0.15);
+}
+
+.board-shortcut-fab img {
+  width: 22px;
+  height: 22px;
+}
+
+.hidden {
+  display: none !important;
+}

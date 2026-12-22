@@ -1,23 +1,77 @@
 <!DOCTYPE html>
 <html lang="es">
-
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Métricas del proyecot</title>
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600;700&display=swap"
-        rel="stylesheet">
-    <link rel="stylesheet" href="/frontend/css/base.css">
-    <link rel="stylesheet" href="/frontend/css/layout.css">
-    <link rel="stylesheet" href="/frontend/css/components.css">
-    <link rel="stylesheet" href="/frontend/css/pages/metrics.css">
-    <script src="/frontend/js/metrics.js" defer></script>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Métricas del tablero - Kanban Boards</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/frontend/css/base.css">
+  <link rel="stylesheet" href="/frontend/css/layout.css">
+  <link rel="stylesheet" href="/frontend/css/components.css">
+  <link rel="stylesheet" href="/frontend/css/pages/metrics.css">
+  <script type="module" src="/frontend/js/metrics.js"></script>
 </head>
+<body class="metrics-page">
+  <header class="metrics-topbar">
+    <a id="back-to-board-btn" href="/frontend/board.html?id=1" class="metrics-back-btn" title="Regresar al tablero">
+      <img src="/frontend/assets/icons/arrow-icon.svg" alt="Regresar al tablero">
+    </a>
+    <h1 id="metrics-board-title" class="metrics-topbar__title">Métricas del tablero</h1>
+    <button id="refresh-metrics-btn" type="button" class="metrics-refresh-btn">Actualizar</button>
+  </header>
 
-<body>
+  <main class="metrics-container">
+    <p id="metrics-status-banner" class="metrics-status hidden" role="status"></p>
 
+    <!-- Indicadores obligatorios (MUST) -->
+    <section class="metrics-summary-bar" aria-label="Resumen general del tablero">
+      <article class="summary-pill-card">
+        <span class="summary-pill-card__label">Total de tarjetas</span>
+        <strong id="summary-total-cards" class="summary-pill-card__value">0</strong>
+      </article>
+
+      <article class="summary-pill-card">
+        <span class="summary-pill-card__label">WIP actual vs. límite</span>
+        <strong id="summary-wip-ratio" class="summary-pill-card__value">0 / 0</strong>
+      </article>
+
+      <article class="summary-pill-card">
+        <span class="summary-pill-card__label">Cycle Time (En progreso → Hecho)</span>
+        <strong id="summary-cycle-time" class="summary-pill-card__value">--</strong>
+      </article>
+
+      <article class="summary-pill-card">
+        <span class="summary-pill-card__label">Completadas (Hecho)</span>
+        <strong id="summary-done-cards" class="summary-pill-card__value">0</strong>
+      </article>
+    </section>
+
+    <div class="metrics-main-grid">
+      <!-- Conteos por columna y WIP -->
+      <section aria-labelledby="columns-section-heading">
+        <h2 id="columns-section-heading" class="metrics-section-title">Tarjetas por columna y estado WIP</h2>
+        <div id="columns-cards-grid" class="column-metric-grid"></div>
+      </section>
+
+      <!-- Distribución por prioridad y flujo -->
+      <section class="metrics-panels-stack" aria-label="Distribución de tarjetas">
+        <article class="analytics-card">
+          <h2 class="analytics-card__title">Tarjetas por prioridad</h2>
+          <ul id="priority-legend-list" class="analytics-legend"></ul>
+        </article>
+
+        <article class="analytics-card">
+          <h2 class="analytics-card__title">Estado del flujo (Activas vs. Finalizadas)</h2>
+          <ul id="flow-legend-list" class="analytics-legend"></ul>
+        </article>
+      </section>
+    </div>
+  </main>
+
+  <a id="bottom-board-btn" href="/frontend/board.html?id=1" class="floating-action board-shortcut-fab" title="Volver al tablero Kanban">
+    <img src="/frontend/assets/icons/board-icon.svg" alt="Tablero Kanban">
+  </a>
 </body>
-
 </html>
