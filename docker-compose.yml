@@ -51,7 +51,7 @@ services:
     depends_on:
       - api
     volumes:
-      - ./frontend:/usr/share/nginx/html:ro
+      - ./frontend:/usr/share/nginx/html/frontend:ro
     ports:
       - "3000:80"
 
